@@ -5,11 +5,11 @@
 window.NEXT_CONFIG = {
   allowedEmail: 'mistergough@gmail.com',
   firebase: {
-    apiKey: 'PASTE_API_KEY',
-    authDomain: 'PASTE_PROJECT_ID.firebaseapp.com',
-    projectId: 'PASTE_PROJECT_ID',
-    storageBucket: 'PASTE_PROJECT_ID.appspot.com',
-    messagingSenderId: 'PASTE_SENDER_ID',
-    appId: 'PASTE_APP_ID'
+    apiKey: 'AIzaSyDB_nNlecpGZDew15KU0ejJmm4WQSc3L8A',
+    authDomain: 'mistergough-next.firebaseapp.com',
+    projectId: 'mistergough-next',
+    storageBucket: 'mistergough-next.firebasestorage.app',
+    messagingSenderId: '321373402181',
+    appId: '1:321373402181:web:4e5ec08deb29e5ae2a1f2c'
   }
 };
