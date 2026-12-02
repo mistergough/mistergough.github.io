@@ -1,5 +1,5 @@
 // Next — offline support. Bump VERSION when shipping changes.
-const VERSION = 'next-v2';
+const VERSION = 'next-v3';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', e => {
