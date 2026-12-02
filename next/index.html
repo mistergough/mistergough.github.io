@@ -196,6 +196,30 @@ textarea.i{min-height:70px;resize:vertical}
 .reorder-on .ent .addbtns,.reorder-on .ent [data-del],.reorder-on .ent [data-archive]{display:none}
 input[type=range]{width:100%;accent-color:#000}
 .hidden{display:none!important}
+.obj{margin-bottom:14px}
+.obj-head{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 10px;cursor:pointer}
+.obj-title{font:400 20px/1.2 var(--serif)}
+.prio{font:700 9.5px/1 var(--display);text-transform:uppercase;letter-spacing:.05em;padding:5px 6px;border:1.5px solid #000;white-space:nowrap}
+.prio.p1{background:var(--yellow)}
+.kr{padding:10px 14px;border-top:1px solid var(--line)}
+.kr-top{display:flex;gap:10px;align-items:baseline}
+.kr-title{flex:1;font-size:16px}
+.kr-num{font:500 13px/1 var(--mono);white-space:nowrap}
+.kbar{position:relative;height:10px;background:var(--soft);margin-top:7px}
+.kbar i{position:absolute;left:0;top:0;bottom:0;background:#000}
+.kbar i.ok{background:var(--yellow);outline:1.5px solid #000;outline-offset:-1.5px}
+.kbar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--over)}
+.kr-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
+.cohead{display:flex;align-items:center;gap:10px;margin:30px 0 10px}
+.cohead h2{margin:0;flex:1}
+.qnav{display:flex;align-items:center;gap:6px}
+.qnav b{font:700 13px/1 var(--display);text-transform:uppercase;min-width:84px;text-align:center}
+.krrow{display:grid;grid-template-columns:1fr 70px 70px 70px 60px 34px;gap:6px;align-items:center;margin-bottom:6px}
+.krrow input{padding:8px!important;font-size:15px!important}
+.krhead{font:700 9px/1 var(--display);text-transform:uppercase;color:var(--muted)}
+@media (max-width:560px){.krrow{grid-template-columns:1fr 1fr 1fr 1fr 34px}.krrow .kt{grid-column:1/-1}.krrow .ku{display:none}.krhead.ku{display:none}}
+.ci-row{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.goaltag{background:#000;color:#fff;font-style:normal}
 .signin{max-width:520px;margin:8vh auto 0;text-align:left}
 .signin h1{font-size:44px;margin-bottom:14px}
 .signin p{font-size:19px;line-height:1.45;margin:0 0 22px}
@@ -221,6 +245,7 @@ const I = {
   focus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>',
   today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 12h6"/></svg>',
   tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',
+  goals:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>',
   setup:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   caret:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
@@ -244,13 +269,14 @@ const DEFAULT_SETTINGS = {
     {id:'unblocks',name:'Unblocks other work or people',weight:3},
     {id:'relationship',name:'Matters to a client or relationship',weight:3},
   ],
-  valueWeight:60, dailyCount:5, quickWinBonus:6, showContext:true
+  valueWeight:60, dailyCount:5, quickWinBonus:6, goalBonus:25, showContext:true
 };
 
 /* ---------- state ---------- */
 const S = {
   companies:[], products:[], projects:[], tasks:[], settings:null, today:null,
-  ready:{companies:false,products:false,projects:false,tasks:false,config:false},
+  objectives:[], goalQ:null,
+  ready:{companies:false,products:false,projects:false,tasks:false,objectives:false,config:false},
   skipped:new Set(), collapsed:new Set(),
   tf:{q:'',company:'',status:'open',sort:'priority'}, offline:false, stale:false
 };
@@ -301,10 +327,36 @@ function urgencyScore(t){
   if(t.deadline==='soft') u=Math.round(u*.7);
   return u;
 }
+/* ---------- goals (OKRs) ---------- */
+function qOf(d=new Date()){return d.getFullYear()+'-Q'+(Math.floor(d.getMonth()/3)+1)}
+function qRange(q){const [y,n]=q.split('-Q').map(Number);return [new Date(y,(n-1)*3,1),new Date(y,n*3,1)]}
+function qLabel(q){const [y,n]=q.split('-Q');return `Q${n} ${y}`}
+function qShift(q,k){const [y,n]=q.split('-Q').map(Number);let i=y*4+(n-1)+k;return Math.floor(i/4)+'-Q'+(i%4+1)}
+function qElapsed(q){const [a,b]=qRange(q);return Math.max(0,Math.min(1,(Date.now()-a)/(b-a)))}
+const PRIO=[[1,'High'],[2,'Medium'],[3,'Low']];
+const PRIO_F={1:1,2:.65,3:.35};
+function krPct(k){const a=+k.start||0,b=+k.target||0,c=+k.current||0; if(b===a) return c>=b?1:0; return Math.max(0,Math.min(1,(c-a)/(b-a)))}
+function krState(o,k){const pct=krPct(k); if(pct>=1) return 'done'; const exp=qElapsed(o.quarter); if(o.quarter!==qOf()) return 'idle'; return pct+0.1<exp?'behind':'on'}
+function allKRs(q=qOf()){const out=[];for(const o of S.objectives){if(o.archived||o.quarter!==q)continue;for(const k of (o.krs||[]))out.push({o,k})}return out}
+function findKR(krId){if(!krId)return null;for(const o of S.objectives){const k=(o.krs||[]).find(x=>x.id===krId);if(k)return{o,k}}return null}
+function goalOf(t){
+  if(t.krId==='none') return null;
+  const direct=findKR(t.krId); if(direct) return {...direct,via:'task'};
+  const pr=byId(S.projects,t.projectId); const g=pr&&findKR(pr.krId); return g?{...g,via:'project'}:null;
+}
+function goalBonus(t){
+  const g=goalOf(t); if(!g||g.o.archived||g.o.quarter!==qOf()) return 0;
+  const B=+settings().goalBonus||0; if(!B) return 0;
+  const pct=krPct(g.k), exp=qElapsed(g.o.quarter);
+  const mult= pct>=1 ? .2 : .55 + .45*Math.max(0,Math.min(1,(exp-pct)*2));
+  return Math.round(B*(PRIO_F[g.o.priority||2]||.65)*mult);
+}
+function krLabel(k){const u=k.unit||'';const f=n=>u==='£'?'£'+(+n).toLocaleString('en-GB'):(+n).toLocaleString('en-GB')+(u&&u!=='£'?(u==='%'?'%':' '+u):'');return `${f(k.current??0)} / ${f(k.target??0)}`}
 function priority(t){
   const st=settings(); const v=valueScore(t); const vw=(+st.valueWeight)/100;
   let p=(v??25)*vw + urgencyScore(t)*(1-vw);
   if(t.effort==='S') p+= +st.quickWinBonus||0;
+  p+=goalBonus(t);
   return Math.max(0,Math.min(100,Math.round(p)));
 }
 function scoreClass(p){return p>=65?'hi':p>=40?'mid':''}
@@ -318,6 +370,7 @@ function whyTags(t){
     const top=st.criteria.filter(c=>(t.scores?.[c.id]||0)>=3).map(c=>c.name);
     top.slice(0,2).forEach(n=>out.push(`<span class="tag ok">${esc(n)}</span>`));
   }
+  const g=goalOf(t); if(g&&g.o.quarter===qOf()&&!g.o.archived) out.push(`<span class="tag goaltag">→ ${esc(g.k.title)}</span>`);
   const dl=dueLabel(t); if(dl) out.push(dl);
   if(t.effort==='S') out.push('<span class="tag">Quick win</span>');
   return out.join('');
@@ -396,11 +449,11 @@ function fireDB(fs,F,uid){
     onSnapshot:(cb,err)=>F.onSnapshot(c,{includeMetadataChanges:true},snap=>cb({docs:snap.docs,metadata:snap.metadata}),err)
   }; } };
 }
-function unsubscribeAll(){ unsubs.forEach(u=>{try{u()}catch(e){}}); unsubs=[]; Object.keys(S.ready).forEach(k=>S.ready[k]=false); S.companies=[];S.products=[];S.projects=[];S.tasks=[];S.settings=null;S.today=null; }
+function unsubscribeAll(){ unsubs.forEach(u=>{try{u()}catch(e){}}); unsubs=[]; Object.keys(S.ready).forEach(k=>S.ready[k]=false); S.companies=[];S.products=[];S.projects=[];S.tasks=[];S.objectives=[];S.settings=null;S.today=null; }
 function subscribe(){
   const timer=setTimeout(()=>{S.stale=true;render()},10000);
   const clear=()=>{clearTimeout(timer); S.stale=false;};
-  for(const coll of ['companies','products','projects','tasks']){
+  for(const coll of ['companies','products','projects','tasks','objectives']){
     unsubs.push(DB.collection(coll).onSnapshot(snap=>{
       S[coll]=snap.docs.map(d=>({id:d.id,...d.data()}));
       S.ready[coll]=true; clear(); render();
@@ -418,7 +471,7 @@ function seedMemory(){
 }
 
 /* ---------- routing ---------- */
-const VIEWS=[['focus','Focus'],['today','Today'],['tasks','Tasks'],['setup','Setup']];
+const VIEWS=[['focus','Focus'],['today','Today'],['tasks','Tasks'],['goals','Goals'],['setup','Setup']];
 function view(){const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)?h:'focus'}
 function navHtml(){const v=view();return VIEWS.map(([k,l])=>`<a href="#${k}" class="${v===k?'on':''}">${I[k]}<span>${l}</span></a>`).join('')}
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
@@ -440,7 +493,7 @@ function doRender(){
   else if(S.stale) html+=`<div class="banner">Can't reach your data yet — showing what's loaded. It will sync when the connection returns.</div>`;
   if(!allReady && !S.stale && !S.offline){ $('#main').innerHTML=html+'<div class="empty">Loading your tasks…</div>'; return; }
   const v=view();
-  html += v==='focus'?focusView(): v==='today'?todayView(): v==='tasks'?tasksView(): setupView();
+  html += v==='focus'?focusView(): v==='today'?todayView(): v==='tasks'?tasksView(): v==='goals'?goalsView(): setupView();
   const y=window.scrollY; $('#main').innerHTML=html; window.scrollTo(0,y);
   bindCommon();
 }
@@ -610,6 +663,113 @@ function tasksView(){
   return h;
 }
 
+/* ----- Goals ----- */
+function goalsView(){
+  const q=S.goalQ||qOf(); const cur=q===qOf(); const st=settings();
+  const elapsed=Math.round(qElapsed(q)*100);
+  let h=`<div class="row wrap" style="justify-content:space-between"><h1 style="margin-bottom:0">Goals</h1>
+    <div class="qnav"><button class="iconbtn" data-q="-1" aria-label="Previous quarter">${I.up.replace('M6 15l6-6 6 6','M15 6l-6 6 6 6')}</button><b>${qLabel(q)}</b><button class="iconbtn" data-q="1" aria-label="Next quarter">${I.up.replace('M6 15l6-6 6 6','M9 6l6 6-6 6')}</button></div></div>
+  <p class="sub">${cur?`${elapsed}% of the quarter gone. The red line on each bar shows where you'd expect to be by now.`:q<qOf()?'A past quarter.':'Planning ahead — these goals start counting when the quarter begins.'}</p>`;
+  const krs=allKRs();
+  const lastCI=st.lastCheckin||0; const due=cur&&krs.length&&Date.now()-lastCI>6*864e5;
+  if(due) h+=`<div class="banner row wrap"><span class="grow"><b>Weekly check-in.</b> ${lastCI?`Last one ${Math.round((Date.now()-lastCI)/864e5)} days ago.`:'Update your key-result numbers so the scoring stays honest.'}</span><button class="btn sm primary" data-checkin>Check in</button></div>`;
+  else if(cur&&krs.length) h+=`<div class="row" style="margin-bottom:6px"><button class="btn sm" data-checkin>Update numbers</button></div>`;
+  const strat=st.criteria.find(c=>/strateg/i.test(c.name));
+  if(strat&&S.objectives.length) h+=`<div class="banner info row wrap"><span class="grow small">Your “${esc(strat.name)}” rating now overlaps with goals, which score this automatically. Remove it?</span><button class="btn sm" data-dropstrat="${strat.id}">Remove</button></div>`;
+  for(const c of sortedCompanies()){
+    const objs=S.objectives.filter(o=>o.companyId===c.id&&o.quarter===q).sort((a,b)=>(a.priority||2)-(b.priority||2)||byOrder(a,b));
+    h+=`<div class="cohead"><span class="dot" style="background:${c.color};width:14px;height:14px"></span><h2>${esc(c.name)}</h2><button class="btn sm" data-newobj="${c.id}">+ Objective</button></div>`;
+    if(!objs.length){h+=`<div class="card empty small" style="padding:16px">No objectives for ${qLabel(q)}.</div>`;continue}
+    if(objs.filter(o=>!o.archived).length>3) h+=`<p class="tiny muted">More than three objectives in a quarter usually means none of them get done. Worth trimming?</p>`;
+    for(const o of objs){
+      const linked=S.tasks.filter(t=>{const g=goalOf(t);return g&&g.o.id===o.id});
+      const open=linked.filter(t=>isOpen(t)).length;
+      const weekDone=linked.filter(t=>t.status==='done'&&(t.doneAt||0)>Date.now()-7*864e5).length;
+      const states=(o.krs||[]).map(k=>krState(o,k));
+      const neglected=cur&&!o.archived&&weekDone===0&&states.includes('behind');
+      h+=`<div class="card obj" style="${o.archived?'opacity:.5':''}"><div class="obj-head" data-editobj="${o.id}">
+        <div class="grow"><div class="obj-title">${esc(o.title)}</div>
+        <div class="kr-meta"><span class="prio ${o.priority===1?'p1':''}">${(PRIO.find(p=>p[0]===(o.priority||2))||[])[1]} priority</span>
+          <span class="tag">${open} open task${open===1?'':'s'}</span>${weekDone?`<span class="tag ok">${weekDone} done this week</span>`:''}
+          ${neglected?'<span class="tag over">Neglected — nothing done this week</span>':''}${o.archived?'<span class="tag">Archived</span>':''}</div></div>
+        <span class="iconbtn">${I.setup}</span></div>
+        ${(o.krs||[]).map(k=>{const pct=krPct(k),stt=krState(o,k);return `<div class="kr"><div class="kr-top"><span class="kr-title">${esc(k.title)}</span><span class="kr-num">${krLabel(k)}</span></div>
+          <div class="kbar"><i class="${stt==='done'?'ok':''}" style="width:${Math.round(pct*100)}%"></i>${cur?`<b style="left:${elapsed}%"></b>`:''}</div>
+          <div class="kr-meta">${stt==='done'?'<span class="tag ok">Achieved</span>':stt==='behind'?'<span class="tag due">Behind</span>':stt==='on'?'<span class="tag">On track</span>':''}
+            <span class="tiny muted">${S.projects.filter(p=>p.krId===k.id).map(p=>esc(p.name)).join(', ')||'No projects linked'}</span>
+            <span class="grow"></span><button class="btn sm ghost" data-linkkr="${o.id}:${k.id}">Link projects</button></div></div>`}).join('')||'<div class="kr small muted">No key results yet — tap the objective to add some.</div>'}
+      </div>`;
+    }
+  }
+  if(!S.companies.length) h+='<div class="card empty">Add companies in Setup first.</div>';
+  h+=`<p class="tiny muted" style="margin-top:24px">Tasks linked to a key result (directly, or through their project) get up to +${st.goalBonus} priority. The bonus is biggest for high-priority objectives whose key results are behind; achieved key results keep only a small bonus. Change the maximum in Setup.</p>`;
+  return h;
+}
+function openObjective(obj,companyId){
+  const isNew=!obj; const o=obj?JSON.parse(JSON.stringify(obj)):{companyId,title:'',priority:2,quarter:S.goalQ||qOf(),krs:[],archived:false,order:S.objectives.length};
+  if(!o.krs.length) o.krs.push({id:'k'+Math.random().toString(36).slice(2,10),title:'',start:0,current:0,target:0,unit:''});
+  const co=byId(S.companies,o.companyId);
+  const qs=[-1,0,1,2].map(k=>qShift(qOf(),k)); if(!qs.includes(o.quarter)) qs.unshift(o.quarter);
+  openSheet(`<h3>${isNew?'New objective':'Objective'}</h3><p class="small muted" style="margin-top:-6px">${esc(co?.name||'')}</p>
+    <label class="f">Objective — what you want to be true</label><input class="i big" id="ot" placeholder="e.g. Make training a reliable income line" value="${esc(o.title)}">
+    <div class="two-col"><div><label class="f">Quarter</label><select class="i" id="oq">${qs.map(x=>`<option value="${x}" ${x===o.quarter?'selected':''}>${qLabel(x)}</option>`).join('')}</select></div>
+    <div><label class="f">Priority</label><div class="seg" id="op">${PRIO.map(([k,l])=>`<button type="button" data-v="${k}" class="${(o.priority||2)===k?'on':''}">${l}</button>`).join('')}</div></div></div>
+    <label class="f">Key results — how you'll know</label>
+    <div class="krrow"><span class="krhead kt">Measure</span><span class="krhead">Start</span><span class="krhead">Now</span><span class="krhead">Target</span><span class="krhead ku">Unit</span><span></span></div>
+    <div id="krs"></div><button class="btn sm" type="button" id="addkr">+ Key result</button>
+    <p class="tiny muted">Unit is optional: £, %, clients, sign-ups… Targets can go down as well as up.</p>
+    <div class="sheet-actions">${isNew?'':`<button class="btn danger ghost" data-c="del" style="margin-right:auto">Delete</button><button class="btn" data-c="arch">${o.archived?'Unarchive':'Archive'}</button>`}
+    <button class="btn" data-c="no">Cancel</button><button class="btn primary" data-c="save">Save</button></div>`,sh=>{
+    const draw=()=>{sh.querySelector('#krs').innerHTML=o.krs.map((k,i)=>`<div class="krrow" data-i="${i}">
+      <input class="i kt" data-f="title" placeholder="e.g. Monthly course revenue" value="${esc(k.title)}">
+      <input class="i" data-f="start" inputmode="decimal" value="${esc(k.start)}"><input class="i" data-f="current" inputmode="decimal" value="${esc(k.current)}">
+      <input class="i" data-f="target" inputmode="decimal" value="${esc(k.target)}"><input class="i ku" data-f="unit" placeholder="£" value="${esc(k.unit||'')}">
+      <button class="iconbtn" type="button" data-rmkr="${i}">${I.x}</button></div>`).join('')};
+    draw();
+    sh.querySelector('#krs').oninput=e=>{const r=e.target.closest('[data-i]');if(!r)return;const k=o.krs[+r.dataset.i];const f=e.target.dataset.f;k[f]=f==='title'||f==='unit'?e.target.value:(e.target.value===''?'':+e.target.value)};
+    sh.querySelector('#krs').onclick=e=>{const b=e.target.closest('[data-rmkr]');if(!b)return;o.krs.splice(+b.dataset.rmkr,1);draw()};
+    sh.querySelector('#addkr').onclick=()=>{if(o.krs.length>=5)return toast('Five is plenty');o.krs.push({id:'k'+Math.random().toString(36).slice(2,10),title:'',start:0,current:0,target:0,unit:''});draw()};
+    sh.querySelector('#op').onclick=e=>{const b=e.target.closest('button');if(!b)return;o.priority=+b.dataset.v;sh.querySelectorAll('#op button').forEach(x=>x.classList.toggle('on',x===b))};
+    const ti=sh.querySelector('#ot'); if(isNew) setTimeout(()=>ti.focus(),60);
+    sh.querySelector('[data-c=no]').onclick=closeSheet;
+    const del=sh.querySelector('[data-c=del]'); if(del) del.onclick=()=>{closeSheet();confirmBox('Delete this objective?','Links from projects and tasks to its key results will stop counting.',()=>delDoc('objectives',obj.id))};
+    const arch=sh.querySelector('[data-c=arch]'); if(arch) arch.onclick=()=>{saveDoc('objectives',obj.id,{...obj,archived:!obj.archived});closeSheet()};
+    sh.querySelector('[data-c=save]').onclick=()=>{
+      o.title=ti.value.trim(); if(!o.title){ti.focus();return toast('Give the objective a name')}
+      o.quarter=sh.querySelector('#oq').value;
+      o.krs=o.krs.filter(k=>String(k.title).trim()).map(k=>({...k,title:String(k.title).trim(),start:+k.start||0,current:+k.current||0,target:+k.target||0}));
+      const id=obj?obj.id:newId('objectives'); saveDoc('objectives',id,o); closeSheet(); toast('Saved');
+    };
+  });
+}
+function openCheckin(){
+  const list=allKRs();
+  openSheet(`<h3>Weekly check-in</h3><p class="small muted" style="margin-top:-6px">Where are your key results now? Only change what's moved.</p>
+    ${sortedCompanies().map(c=>{const mine=list.filter(x=>x.o.companyId===c.id);if(!mine.length)return'';return `<label class="f">${esc(c.name)}</label>`+mine.map(({o,k})=>`<div class="ci-row"><div><div class="small">${esc(k.title)}</div><div class="tiny muted">${esc(o.title)} · target ${krLabel(k).split(' / ')[1]}</div></div>
+      <input class="i" inputmode="decimal" data-ci="${o.id}:${k.id}" value="${esc(k.current)}"></div>`).join('')}).join('')}
+    <div class="sheet-actions"><button class="btn" data-c="no">Cancel</button><button class="btn primary" data-c="save">Save check-in</button></div>`,sh=>{
+    sh.querySelector('[data-c=no]').onclick=closeSheet;
+    sh.querySelector('[data-c=save]').onclick=()=>{
+      const changed={};
+      sh.querySelectorAll('[data-ci]').forEach(inp=>{const [oid,kid]=inp.dataset.ci.split(':');const o=byId(S.objectives,oid);const k=o.krs.find(x=>x.id===kid);const v=inp.value===''?k.current:+inp.value;if(v!==+k.current){(changed[oid]=changed[oid]||JSON.parse(JSON.stringify(o))).krs.find(x=>x.id===kid).current=v}});
+      Object.entries(changed).forEach(([id,o])=>saveDoc('objectives',id,o));
+      saveSettings({lastCheckin:Date.now()}); closeSheet(); toast(Object.keys(changed).length?'Check-in saved':'Check-in logged');
+    };
+  });
+}
+function openLinkProjects(oid,kid){
+  const o=byId(S.objectives,oid); const k=o.krs.find(x=>x.id===kid);
+  const projs=S.projects.filter(p=>p.companyId===o.companyId&&!p.archived).sort((a,b)=>{const pa=byId(S.products,a.productId)?.order??-1,pb=byId(S.products,b.productId)?.order??-1;return (pa-pb)||byOrder(a,b)});
+  openSheet(`<h3>Link projects</h3><p class="small muted" style="margin-top:-6px">Tasks in these projects will count towards <b>${esc(k.title)}</b>.</p>
+    <div class="card list">${projs.map(p=>{const other=p.krId&&p.krId!==kid?findKR(p.krId):null;return `<div class="trow" data-lp="${p.id}"><span class="check ${p.krId===kid?'on':''}">${p.krId===kid?I.check:''}</span><div class="grow"><div class="t">${esc(p.name)}</div><div class="meta"><span class="tiny muted">${esc(byId(S.products,p.productId)?.name||'')}${other?` · now linked to “${esc(other.k.title)}”`:''}</span></div></div></div>`}).join('')||'<div class="empty">No projects for this company yet — add them in Setup.</div>'}</div>
+    <div class="sheet-actions"><button class="btn primary" data-c="done">Done</button></div>`,sh=>{
+    sh.querySelector('.list').onclick=e=>{const r=e.target.closest('[data-lp]');if(!r)return;const p=byId(S.projects,r.dataset.lp);const on=p.krId===kid;const np={...p,krId:on?null:kid};
+      const i=S.projects.findIndex(x=>x.id===p.id);S.projects[i]=np;saveDoc('projects',p.id,np);
+      const c=r.querySelector('.check');c.classList.toggle('on',!on);c.innerHTML=on?'':I.check};
+    sh.querySelector('[data-c=done]').onclick=closeSheet;
+  });
+}
+
 /* ----- Setup ----- */
 function setupView(){
   const st=settings();
@@ -645,9 +805,10 @@ function setupView(){
     <input type="range" min="10" max="90" step="5" value="${st.valueWeight}" data-setting="valueWeight">
     <div class="two-col" style="margin-top:10px">
       <div><label class="f">Quick-win bonus (tasks ≤30 min)</label><div class="seg">${[0,3,6,10].map(n=>`<button class="${+st.quickWinBonus===n?'on':''}" data-setnum="quickWinBonus:${n}">${n?'+'+n:'Off'}</button>`).join('')}</div></div>
+      <div><label class="f">Goal bonus (max)</label><div class="seg">${[0,15,25,35].map(n=>`<button class="${+st.goalBonus===n?'on':''}" data-setnum="goalBonus:${n}">${n?'+'+n:'Off'}</button>`).join('')}</div></div>
       <div><label class="f">Tasks on today's page</label><div class="seg">${[3,4,5,6,8].map(n=>`<button class="${+st.dailyCount===n?'on':''}" data-setnum="dailyCount:${n}">${n}</button>`).join('')}</div></div>
     </div>
-    <p class="tiny muted" style="margin-bottom:0">Priority = value × weight + urgency × weight + bonus. Urgency comes from the due date (overdue 100, today 95, this week 50…), softened to 70% for soft deadlines. Unscored tasks count as low value until you rate them.</p>
+    <p class="tiny muted" style="margin-bottom:0">Priority = value × weight + urgency × weight + quick-win bonus + goal bonus. Urgency comes from the due date (overdue 100, today 95, this week 50…), softened to 70% for soft deadlines. Unscored tasks count as low value until you rate them.</p>
   </div>
 
   <h2>Backup &amp; import</h2>
@@ -667,6 +828,7 @@ function moveEnt(coll,id,dir){
   render();
 }
 function projEnt(pr,lvl,sibs){return `<div class="ent ${lvl}">${S.reorder?mover('projects',pr.id,sibs):''}<span class="kind">Project</span><input value="${esc(pr.name)}" data-rename="projects:${pr.id}" style="${pr.archived?'color:var(--faint)':''}">
+  ${(()=>{const g=findKR(pr.krId);return g?`<span class="tag goaltag" title="${esc(g.o.title)}">→ ${esc(g.k.title)}</span>`:''})()}
   <button class="btn sm ghost" data-archive="${pr.id}">${pr.archived?'Unarchive':'Archive'}</button><button class="iconbtn" data-del="projects:${pr.id}">${I.trash}</button></div>`}
 
 /* ---------- events ---------- */
@@ -680,7 +842,7 @@ function bindCommon(){
   m.querySelectorAll('[data-setting]').forEach(inp=>inp.onchange=()=>saveSettings({[inp.dataset.setting]:+inp.value}));
 }
 document.addEventListener('click',async e=>{
-  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download]');
+  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download],[data-q],[data-newobj],[data-editobj],[data-checkin],[data-linkkr],[data-dropstrat]');
   if(!el||el.closest('#layer')) return;
   const d=el.dataset;
   if(d.done){e.stopPropagation(); return toggleDone(d.done);}
@@ -710,6 +872,12 @@ document.addEventListener('click',async e=>{
   if(d.critdel){const i=+d.critdel;return confirmBox('Remove this criterion?','Scores already given against it are ignored.',()=>{const cs=settings().criteria.filter((_,k)=>k!==i);saveSettings({criteria:cs})});}
   if(d.critadd!==undefined) return promptName('New criterion','e.g. Builds my reputation',name=>{const cs=[...settings().criteria,{id:'c'+Date.now().toString(36),name,weight:3}];saveSettings({criteria:cs})});
   if(d.setnum){const [k,v]=d.setnum.split(':');return saveSettings({[k]:+v});}
+  if(d.q){S.goalQ=qShift(S.goalQ||qOf(),+d.q);return render();}
+  if(d.newobj) return openObjective(null,d.newobj);
+  if(d.editobj) return openObjective(byId(S.objectives,d.editobj));
+  if(d.checkin!==undefined) return openCheckin();
+  if(d.linkkr){const [o,k]=d.linkkr.split(':');return openLinkProjects(o,k);}
+  if(d.dropstrat){const id=d.dropstrat;return confirmBox('Remove this rating?','Goals will handle strategic value from now on. Existing ratings against it are ignored.',()=>saveSettings({criteria:settings().criteria.filter(c=>c.id!==id)}));}
   if(d.signin!==undefined) return signIn();
   if(d.signout!==undefined) return signOutNow();
   if(d.download!==undefined){const blob=new Blob([backupJson()],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`next-backup-${ymd()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return}
@@ -722,11 +890,11 @@ document.addEventListener('click',async e=>{
 document.addEventListener('click',e=>{const c=e.target.closest('circle[data-open]');if(c)openEditor(byId(S.tasks,c.dataset.open))},true);
 $('#fab').onclick=()=>openCapture();
 
-function backupJson(){return JSON.stringify({exportedAt:new Date().toISOString(),companies:S.companies,products:S.products,projects:S.projects,tasks:S.tasks,settings:settings(),today:S.today||null},null,1)}
+function backupJson(){return JSON.stringify({exportedAt:new Date().toISOString(),companies:S.companies,products:S.products,projects:S.projects,tasks:S.tasks,objectives:S.objectives,settings:settings(),today:S.today||null},null,1)}
 document.addEventListener('change',async e=>{
   if(e.target.id!=='impfile') return; const f=e.target.files[0]; if(!f) return;
   try{ const data=JSON.parse(await f.text()); let n=0;
-    for(const coll of ['companies','products','projects','tasks']){ for(const o of (data[coll]||[])){ if(!o||!o.id) continue; saveDoc(coll,o.id,o); n++; } }
+    for(const coll of ['companies','products','projects','tasks','objectives']){ for(const o of (data[coll]||[])){ if(!o||!o.id) continue; saveDoc(coll,o.id,o); n++; } }
     if(data.settings) saveDoc('config','settings',data.settings);
     if(data.today) saveDoc('config','today',data.today);
     toast(`Imported ${n} items`);
@@ -820,6 +988,7 @@ function openEditor(task,preset={}){
     <input class="i big" id="et" placeholder="What needs doing?" value="${esc(t.title)}">
     <div class="two-col"><div><label class="f">Company</label><select class="i" id="ec"></select></div><div><label class="f">Product</label><select class="i" id="ep"></select></div></div>
     <label class="f">Project</label><div class="row"><select class="i" id="epr"></select><button class="btn sm" id="newpr" type="button">New</button></div>
+    <label class="f">Goal</label><select class="i" id="eg"></select>
     <label class="f">Status</label>${segHtml('status',STATUSES,t.status||'inbox')}
     <div class="two-col"><div><label class="f">Due date</label><input type="date" class="i" id="ed" value="${esc(t.due||'')}"></div>
       <div><label class="f">Deadline type</label>${segHtml('deadline',[['hard','Hard'],['soft','Soft']],t.deadline||'hard')}</div></div>
@@ -830,17 +999,28 @@ function openEditor(task,preset={}){
     <div class="sheet-actions">${isNew?'':`<button class="btn danger ghost" data-c="del" style="margin-right:auto">${I.trash.replace('<svg','<svg width="16" height="16"')} Delete</button>`}
       <button class="btn" data-c="no">Cancel</button><button class="btn primary" data-c="save">${isNew?'Add task':'Save'}</button></div>`,sh=>{
     const ec=sh.querySelector('#ec'),ep=sh.querySelector('#ep'),epr=sh.querySelector('#epr');
-    const fill=()=>{
+    let fill=()=>{
       ec.innerHTML=`<option value="">— None —</option>`+sortedCompanies().map(c=>`<option value="${c.id}" ${t.companyId===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
       const prods=productsOf(t.companyId);
       ep.innerHTML=`<option value="">${prods.length?'— None —':'—'}</option>`+prods.map(p=>`<option value="${p.id}" ${t.productId===p.id?'selected':''}>${esc(p.name)}</option>`).join(''); ep.disabled=!prods.length;
       const projs=S.projects.filter(p=>p.companyId===t.companyId&&(!t.productId||p.productId===t.productId||!p.productId)&&(!p.archived||p.id===t.projectId)).sort((a,b)=>{const pa=byId(S.products,a.productId)?.order??-1,pb=byId(S.products,b.productId)?.order??-1;return (pa-pb)||byOrder(a,b)});
       epr.innerHTML=`<option value="">— None —</option>`+projs.map(p=>`<option value="${p.id}" ${t.projectId===p.id?'selected':''}>${esc(p.name)}</option>`).join('');
     };
+    const eg=sh.querySelector('#eg');
+    const fillGoal=()=>{
+      const pr=byId(S.projects,t.projectId); const pg=pr&&findKR(pr.krId);
+      const krs=allKRs().filter(x=>x.o.companyId===t.companyId);
+      if(t.krId&&t.krId!=='none'&&!krs.some(x=>x.k.id===t.krId)){const g=findKR(t.krId);if(g)krs.unshift(g)}
+      eg.innerHTML=`<option value="">${pg?`From project: ${esc(pg.k.title)}`:'— None —'}</option>${pg?'<option value="none">None (don\'t count this task)</option>':''}`+
+        krs.map(({o,k})=>`<option value="${k.id}">${esc(o.title)} → ${esc(k.title)}</option>`).join('');
+      eg.value=t.krId||''; eg.disabled=!t.companyId;
+    };
+    eg.onchange=()=>{t.krId=eg.value||null;upd()};
+    const _fill=fill; fill=()=>{_fill();fillGoal()};
     fill();
-    ec.onchange=()=>{t.companyId=ec.value||null;t.productId=null;t.projectId=null;fill()};
+    ec.onchange=()=>{t.companyId=ec.value||null;t.productId=null;t.projectId=null;t.krId=null;fill();upd()};
     ep.onchange=()=>{t.productId=ep.value||null; if(t.projectId){const pr=byId(S.projects,t.projectId); if(pr&&pr.productId&&pr.productId!==t.productId)t.projectId=null} fill()};
-    epr.onchange=()=>{t.projectId=epr.value||null; const pr=byId(S.projects,t.projectId); if(pr&&pr.productId){t.productId=pr.productId;fill()}};
+    epr.onchange=()=>{t.projectId=epr.value||null; const pr=byId(S.projects,t.projectId); if(pr&&pr.productId){t.productId=pr.productId;fill()} else fillGoal(); upd()};
     sh.querySelector('#newpr').onclick=()=>{
       if(!t.companyId) return toast('Pick a company first');
       prompt2(sh); };
@@ -862,7 +1042,7 @@ function openEditor(task,preset={}){
     });
     const ed=sh.querySelector('#ed'); ed.onchange=()=>{t.due=ed.value;upd()};
     const upd=()=>{const p=priority(t),v=valueScore(t),u=urgencyScore(t);
-      sh.querySelector('#prev').innerHTML=`<span class="score ${scoreClass(p)}">${p}</span><div class="small"><b>Priority</b><div class="muted">Value ${v??'—'} · Urgency ${u}${t.effort==='S'&&st.quickWinBonus?` · +${st.quickWinBonus} quick win`:''}</div></div>`};
+      sh.querySelector('#prev').innerHTML=`<span class="score ${scoreClass(p)}">${p}</span><div class="small"><b>Priority</b><div class="muted">Value ${v??'—'} · Urgency ${u}${t.effort==='S'&&st.quickWinBonus?` · +${st.quickWinBonus} quick win`:''}${goalBonus(t)?` · +${goalBonus(t)} goal`:''}</div></div>`};
     upd();
     const et=sh.querySelector('#et'); if(isNew) setTimeout(()=>et.focus(),60);
     sh.querySelector('[data-c=no]').onclick=closeSheet;
