@@ -196,6 +196,22 @@ textarea.i{min-height:70px;resize:vertical}
 .reorder-on .ent .addbtns,.reorder-on .ent [data-del],.reorder-on .ent [data-archive]{display:none}
 input[type=range]{width:100%;accent-color:#000}
 .hidden{display:none!important}
+.strip{position:sticky;top:0;z-index:30;max-width:980px;margin:0 auto 12px;background:#000;color:#fff;display:flex;align-items:center;gap:12px;padding:10px 12px calc(10px);flex-wrap:wrap}
+.strip .lab{background:var(--yellow);color:#000;font:700 10px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;padding:5px 7px;white-space:nowrap}
+.strip .tt{flex:1;min-width:160px;font:400 18px/1.2 var(--serif)}
+.strip .tt small{display:block;font-size:13px;color:#bbb;font-style:italic;margin-top:2px}
+.strip .mins{font:500 13px/1 var(--mono);color:var(--yellow);white-space:nowrap}
+.strip .btn{border-color:#fff;background:#000;color:#fff}
+.strip .btn:hover{background:#222}
+.strip .btn.park{background:var(--yellow);color:#000;border-color:var(--yellow)}
+.strip .btn.park:hover{background:#f0f000}
+.strip .acts{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:600px){.strip{position:fixed;top:auto;bottom:calc(62px + var(--safe-b));left:0;right:0;margin:0;z-index:22;padding:9px 12px}.strip .tt{font-size:16px;min-width:0}.strip .acts{width:100%}.strip .acts .btn{flex:1}body.focusing .fab{bottom:calc(170px + var(--safe-b))}body.focusing .app{padding-bottom:calc(200px + var(--safe-b))}}
+.hero.doing{border-width:3px}
+.hero.doing .label{background:#000;color:var(--yellow)}
+.playbtn{width:30px;height:30px;border:1.5px solid #000;display:grid;place-items:center;flex-shrink:0;background:#fff}
+.playbtn:hover{background:var(--yellow)}
+.playbtn svg{width:13px;height:13px}
 .obj{margin-bottom:14px}
 .obj-head{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 10px;cursor:pointer}
 .obj-title{font:400 20px/1.2 var(--serif)}
@@ -233,6 +249,7 @@ input[type=range]{width:100%;accent-color:#000}
 <body>
 <div class="app">
   <div class="topbar"><a class="namebox" href="/">mistergough.com</a><nav class="rail" id="rail"></nav></div>
+  <div class="strip hidden" id="strip"></div>
   <main id="main"><div class="empty">Loading…</div></main>
 </div>
 <nav class="tabs" id="tabs"></nav>
@@ -246,6 +263,7 @@ const I = {
   today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 12h6"/></svg>',
   tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',
   goals:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
   setup:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   caret:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>',
@@ -460,8 +478,8 @@ function subscribe(){
     },err=>{console.error(err);clear();toast('Sync problem: '+(err.code||err.message))}));
   }
   unsubs.push(DB.collection('config').onSnapshot(snap=>{
-    S.settings=null; S.today=null;
-    for(const d of snap.docs){ if(d.id==='settings') S.settings=d.data(); if(d.id==='today') S.today=d.data(); }
+    S.settings=null; S.today=null; S.focus=null;
+    for(const d of snap.docs){ if(d.id==='settings') S.settings=d.data(); if(d.id==='today') S.today=d.data(); if(d.id==='focus') S.focus=d.data(); }
     S.ready.config=true; clear(); render();
   },err=>console.error(err)));
 }
@@ -484,8 +502,9 @@ function doRender(){
   $('#rail').innerHTML=VIEWS.map(([k,l])=>`<span class="sep">|</span><a href="#${k}" class="${view()===k?'on':''}">${l}</a>`).join('');
   const allReady=Object.values(S.ready).every(Boolean);
   let html='';
+  renderStrip();
   if(S.mode==='loading'){ $('#main').innerHTML='<div class="empty">Loading…</div>'; return; }
-  if(S.mode==='signin'){ $('#fab').classList.add('hidden'); $('#tabs').classList.add('hidden'); $('#rail').classList.add('hidden');
+  if(S.mode==='signin'){ $('#strip').classList.add('hidden'); document.body.classList.remove('focusing'); $('#fab').classList.add('hidden'); $('#tabs').classList.add('hidden'); $('#rail').classList.add('hidden');
     $('#main').innerHTML=`<div class="signin"><h1>Next</h1><p>Simon's task manager. <i>Private — only ${esc(CFG.allowedEmail||'the owner')} can sign in.</i></p>
       ${S.authError?`<div class="err">${esc(S.authError)}</div>`:''}<button class="gbtn" data-signin>Sign in with Google</button></div>`; return; }
   $('#fab').classList.remove('hidden'); $('#tabs').classList.remove('hidden'); $('#rail').classList.remove('hidden');
@@ -515,7 +534,8 @@ function taskRow(t,opts={}){
 function focusView(){
   const now=new Date();
   const r=ranked().filter(x=>!S.skipped.has(x.t.id));
-  const top=r[0]; const next=r.slice(1,6);
+  const act=activeTask(); const r2=act?r.filter(x=>x.t.id!==act.id):r;
+  const top=act?{t:act,p:priority(act)}:r2[0]; const next=(act?r2:r2.slice(1)).slice(0,5);
   const open=S.tasks.filter(isOpen);
   const overdue=open.filter(t=>t.status!=='someday'&&daysUntil(t.due)!=null&&daysUntil(t.due)<0).length;
   const inbox=S.tasks.filter(t=>t.status==='inbox'||!t.status).length;
@@ -536,16 +556,18 @@ function focusView(){
       <div class="actions">${S.skipped.size?'<button class="btn" data-unskip>Bring skipped back</button>':''}</div></div>`;
   } else {
     const t=top.t; const inToday=todayIds.includes(t.id);
-    h+=`<div class="card hero">
+    h+=`<div class="card hero ${act?'doing':''}">
       <span class="score ${scoreClass(top.p)}">${top.p}</span>
-      <div class="label">Do this next</div>
+      <div class="label">${act?`Doing now · ${fmtMins(minsSince(S.focus.startedAt))}`:'Do this next'}</div>
       <div class="title" style="padding-right:64px">${esc(t.title)}</div>
       <div class="ctx row"><span class="dot" style="background:${companyColor(t.companyId)}"></span>${esc(ctx(t)||'Unsorted — in your Inbox')}</div>
       <div class="why">${whyTags(t)}</div>
       ${t.notes?`<p class="small muted" style="margin:12px 0 0;white-space:pre-wrap">${esc(t.notes)}</p>`:''}
       <div class="actions">
+        ${act?`<button class="btn ok" data-fdone>${I.check.replace('<svg','<svg width="16" height="16"')} Done</button><button class="btn" data-park>Park a thought</button><button class="btn" data-fstop>${stackTasks().length?'Pause · go back':'Stop'}</button>`
+          :`<button class="btn primary" data-start="${t.id}">${I.play.replace('<svg','<svg width="13" height="13"')} Start</button>
         <button class="btn ok" data-done="${t.id}">${I.check.replace('<svg','<svg width="16" height="16"')} Done</button>
-        <button class="btn" data-skip="${t.id}">Not now</button>
+        <button class="btn" data-skip="${t.id}">Not now</button>`}
         ${inToday?'<span class="tag ok" style="align-self:center">On today\'s list</span>':`<button class="btn" data-addtoday="${t.id}">+ Today</button>`}
         <button class="btn ghost" data-open="${t.id}">Edit</button>
       </div></div>`;
@@ -610,7 +632,7 @@ function todayView(){
       <button class="check ${t.status==='done'?'on':''}" data-done="${t.id}">${t.status==='done'?I.check:''}</button>
       <div class="grow"><div class="t">${esc(t.title)}</div><div class="meta"><span class="dot" style="background:${companyColor(t.companyId)}"></span><span class="tiny muted">${esc(shortCtx(t)||'Unsorted')}</span>${dueLabel(t)}</div></div>
       <button class="iconbtn" data-move="${i}:-1" ${i===0?'disabled':''}>${I.up}</button><button class="iconbtn" data-move="${i}:1" ${i===items.length-1?'disabled':''}>${I.down}</button>
-      <button class="iconbtn" data-unday="${t.id}">${I.x}</button></div>`).join('')}</div>`;
+      ${t.status!=='done'&&activeTask()?.id!==t.id?`<button class="playbtn" data-start="${t.id}" aria-label="Start">${I.play}</button>`:''}<button class="iconbtn" data-unday="${t.id}">${I.x}</button></div>`).join('')}</div>`;
   if(items.length){
     h+=`<h2>For your notebook</h2>
     <div class="row wrap" style="margin-bottom:10px;gap:8px"><button class="chip ${st.showContext?'on':''}" data-togglectx>Show company / project</button><span class="grow"></span><button class="btn sm primary" data-copy>Copy list</button></div>
@@ -842,7 +864,7 @@ function bindCommon(){
   m.querySelectorAll('[data-setting]').forEach(inp=>inp.onchange=()=>saveSettings({[inp.dataset.setting]:+inp.value}));
 }
 document.addEventListener('click',async e=>{
-  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download],[data-q],[data-newobj],[data-editobj],[data-checkin],[data-linkkr],[data-dropstrat]');
+  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download],[data-q],[data-newobj],[data-editobj],[data-checkin],[data-linkkr],[data-dropstrat],[data-start],[data-park],[data-fdone],[data-fstop]');
   if(!el||el.closest('#layer')) return;
   const d=el.dataset;
   if(d.done){e.stopPropagation(); return toggleDone(d.done);}
@@ -872,6 +894,10 @@ document.addEventListener('click',async e=>{
   if(d.critdel){const i=+d.critdel;return confirmBox('Remove this criterion?','Scores already given against it are ignored.',()=>{const cs=settings().criteria.filter((_,k)=>k!==i);saveSettings({criteria:cs})});}
   if(d.critadd!==undefined) return promptName('New criterion','e.g. Builds my reputation',name=>{const cs=[...settings().criteria,{id:'c'+Date.now().toString(36),name,weight:3}];saveSettings({criteria:cs})});
   if(d.setnum){const [k,v]=d.setnum.split(':');return saveSettings({[k]:+v});}
+  if(d.start){e.stopPropagation();return startTask(d.start);}
+  if(d.park!==undefined) return openPark();
+  if(d.fdone!==undefined) return finishActive(true);
+  if(d.fstop!==undefined) return finishActive(false);
   if(d.q){S.goalQ=qShift(S.goalQ||qOf(),+d.q);return render();}
   if(d.newobj) return openObjective(null,d.newobj);
   if(d.editobj) return openObjective(byId(S.objectives,d.editobj));
@@ -888,7 +914,7 @@ document.addEventListener('click',async e=>{
 });
 // matrix dots live inside SVG
 document.addEventListener('click',e=>{const c=e.target.closest('circle[data-open]');if(c)openEditor(byId(S.tasks,c.dataset.open))},true);
-$('#fab').onclick=()=>openCapture();
+$('#fab').onclick=()=>activeTask()?openPark():openCapture();
 
 function backupJson(){return JSON.stringify({exportedAt:new Date().toISOString(),companies:S.companies,products:S.products,projects:S.projects,tasks:S.tasks,objectives:S.objectives,settings:settings(),today:S.today||null},null,1)}
 document.addEventListener('change',async e=>{
@@ -902,6 +928,64 @@ document.addEventListener('change',async e=>{
   e.target.value='';
 });
 function selectText(el){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+/* ---------- Doing now ---------- */
+function activeTask(){const f=S.focus; if(!f||!f.taskId) return null; const t=byId(S.tasks,f.taskId); return t&&t.status!=='done'?t:null}
+function stackTasks(){return ((S.focus&&S.focus.stack)||[]).map(id=>byId(S.tasks,id)).filter(t=>t&&t.status!=='done')}
+function saveFocus(f){S.focus=f;render();return saveDoc('config','focus',f)}
+function minsSince(ts){return Math.max(0,Math.floor((Date.now()-(ts||Date.now()))/60000))}
+function fmtMins(m){return m<60?`${m} min`:`${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`}
+function renderStrip(){
+  const el=$('#strip'); const t=S.mode==='signin'?null:activeTask();
+  document.body.classList.toggle('focusing',!!t);
+  if(!t){el.classList.add('hidden');el.innerHTML='';return}
+  const back=stackTasks()[0];
+  el.classList.remove('hidden');
+  el.innerHTML=`<span class="lab">Doing now</span><div class="tt">${esc(t.title)}${back?`<small>then back to: ${esc(back.title)}</small>`:''}</div>
+    <span class="mins">${fmtMins(minsSince(S.focus.startedAt))}</span>
+    <div class="acts"><button class="btn sm park" data-park>Park a thought</button><button class="btn sm" data-fdone>${I.check.replace('<svg','<svg width="14" height="14"')} Done</button><button class="btn sm" data-fstop>${back?'Pause · go back':'Stop'}</button></div>`;
+}
+setInterval(()=>{if(activeTask())renderStrip()},30000);
+function startTask(id){
+  const cur=activeTask(); const t=byId(S.tasks,id); if(!t) return;
+  if(cur&&cur.id===id) return toast('Already on it');
+  const go=()=>{ saveFocus({taskId:id,startedAt:Date.now(),stack:((S.focus&&S.focus.stack)||[]).filter(x=>x!==id)}); if(t.status==='inbox'||!t.status) saveDoc('tasks',id,{...t,status:'next'}); toast('Go. One thing.'); if(view()!=='focus') location.hash='focus'; };
+  if(!cur) return go();
+  openSheet(`<h3>Switch task?</h3><p>You're doing <b>${esc(cur.title)}</b> (${fmtMins(minsSince(S.focus.startedAt))}).</p><p class="muted small">Switching is fine when it's a choice. If the new thing just came up, park it instead.</p>
+    <div class="sheet-actions"><button class="btn" data-c="park">Park it instead</button><button class="btn" data-c="no">Stay on current</button><button class="btn primary" data-c="yes">Switch</button></div>`,sh=>{
+    sh.querySelector('[data-c=no]').onclick=closeSheet;
+    sh.querySelector('[data-c=yes]').onclick=()=>{closeSheet();go()};
+    sh.querySelector('[data-c=park]').onclick=()=>{closeSheet(); if(t.status==='inbox'||!t.status) return toast('It’s already in your Inbox'); toast('Left where it is — carry on')};
+  });
+}
+function finishActive(markDone){
+  const cur=activeTask(); const stack=[...((S.focus&&S.focus.stack)||[])];
+  if(cur&&markDone) toggleDone(cur.id);
+  let next=null; while(stack.length&&!next){const id=stack.shift();const t=byId(S.tasks,id);if(t&&t.status!=='done')next=t}
+  if(next){saveFocus({taskId:next.id,startedAt:Date.now(),stack}); setTimeout(()=>toast('Back to: '+next.title),markDone?1200:0)}
+  else saveFocus({taskId:null,startedAt:null,stack:[]});
+}
+function openPark(){
+  const cur=activeTask(); if(!cur) return openCapture();
+  openSheet(`<h3>Park a thought</h3><p class="small muted" style="margin-top:-6px">Came up while doing <b>${esc(cur.title)}</b>. Get it out of your head, then carry on.</p>
+    <input class="i big" id="pk" placeholder="What came up?" autocomplete="off" enterkeyhint="done">
+    <label class="f">Does it block what you're doing?</label>
+    <div class="sheet-actions" style="margin-top:8px;justify-content:stretch">
+      <button class="btn grow" data-c="block">Yes — do it first, then come back</button>
+      <button class="btn primary grow" data-c="park">No — park it</button></div>`,sh=>{
+    const inp=sh.querySelector('#pk'); setTimeout(()=>inp.focus(),60);
+    const make=(status)=>{const v=inp.value.trim(); if(!v){inp.focus();return null}
+      const id=newId('tasks');
+      saveDoc('tasks',id,{title:v,status,companyId:cur.companyId||null,productId:cur.productId||null,projectId:cur.projectId||null,scores:{},createdAt:Date.now(),
+        cameFrom:cur.id,notes:`Came up while doing: ${cur.title}`,...(status==='next'?{blocks:cur.id}:{})});
+      return id};
+    const park=()=>{if(make('inbox')){closeSheet();toast('Parked in Inbox. Back to it.')}};
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();park()}};
+    sh.querySelector('[data-c=park]').onclick=park;
+    sh.querySelector('[data-c=block]').onclick=()=>{const id=make('next'); if(!id) return; closeSheet();
+      saveFocus({taskId:id,startedAt:Date.now(),stack:[cur.id,...((S.focus&&S.focus.stack)||[]).filter(x=>x!==cur.id)]});
+      toast('Doing the blocker first — '+cur.title+' is saved for after')};
+  });
+}
 function toggleDone(id){
   const t=byId(S.tasks,id); if(!t) return;
   const done=t.status==='done';
@@ -997,7 +1081,7 @@ function openEditor(task,preset={}){
     <div class="card preview" id="prev"></div>
     <label class="f">Notes</label><textarea class="i" id="en" placeholder="Links, context, first step…">${esc(t.notes||'')}</textarea>
     <div class="sheet-actions">${isNew?'':`<button class="btn danger ghost" data-c="del" style="margin-right:auto">${I.trash.replace('<svg','<svg width="16" height="16"')} Delete</button>`}
-      <button class="btn" data-c="no">Cancel</button><button class="btn primary" data-c="save">${isNew?'Add task':'Save'}</button></div>`,sh=>{
+      <button class="btn" data-c="no">Cancel</button>${isNew||task.status==='done'||activeTask()?.id===task.id?'':`<button class="btn" data-c="start">${I.play.replace('<svg','<svg width="12" height="12"')} Save &amp; start</button>`}<button class="btn primary" data-c="save">${isNew?'Add task':'Save'}</button></div>`,sh=>{
     const ec=sh.querySelector('#ec'),ep=sh.querySelector('#ep'),epr=sh.querySelector('#epr');
     let fill=()=>{
       ec.innerHTML=`<option value="">— None —</option>`+sortedCompanies().map(c=>`<option value="${c.id}" ${t.companyId===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
@@ -1055,7 +1139,9 @@ function openEditor(task,preset={}){
       if(t.status!=='done') t.doneAt=null;
       const id=task?task.id:newId('tasks'); if(!task) t.createdAt=Date.now();
       saveDoc('tasks',id,t); closeSheet(); toast(isNew?'Task added':'Saved');
+      if(sh._start) setTimeout(()=>startTask(id),50);
     };
+    const sb=sh.querySelector('[data-c=start]'); if(sb) sb.onclick=()=>{sh._start=true;sh.querySelector('[data-c=save]').click()};
   });
 }
 
