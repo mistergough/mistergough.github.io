@@ -236,7 +236,6 @@ const I = {
 const PALETTE = ['#d0432b','#2f5f8a','#2e7a57','#b97c0c','#7a4fa0','#1f8a8a','#a8436b','#5b6b2e','#8a5a3c','#4a4a8a'];
 const STATUSES = [['inbox','Inbox'],['next','Next'],['waiting','Waiting'],['someday','Someday'],['done','Done']];
 const EFFORT = [['S','≤30 min'],['M','≤2 hrs'],['L','Half day+']];
-const ENERGY = [['low','Low'],['med','Medium'],['high','High']];
 const LEVELS = ['None','Low','Med','High'];
 const DEFAULT_SETTINGS = {
   criteria:[
@@ -252,7 +251,7 @@ const DEFAULT_SETTINGS = {
 const S = {
   companies:[], products:[], projects:[], tasks:[], settings:null, today:null,
   ready:{companies:false,products:false,projects:false,tasks:false,config:false},
-  energy:'any', skipped:new Set(), collapsed:new Set(),
+  skipped:new Set(), collapsed:new Set(),
   tf:{q:'',company:'',status:'open',sort:'priority'}, offline:false, stale:false
 };
 let DB = null;
@@ -311,11 +310,7 @@ function priority(t){
 function scoreClass(p){return p>=65?'hi':p>=40?'mid':''}
 const isOpen = t => t.status!=='done';
 const isActionable = t => t.status==='next'||t.status==='inbox'||!t.status;
-function energyOk(t){
-  if(S.energy==='any') return true;
-  const rank={low:1,med:2,high:3}; const need=rank[t.energy||'med']; return need<=rank[S.energy];
-}
-function ranked(){ return S.tasks.filter(t=>isActionable(t)&&energyOk(t)).map(t=>({t,p:priority(t)})).sort((a,b)=>b.p-a.p||((a.t.due||'9')<(b.t.due||'9')?-1:1)); }
+function ranked(){ return S.tasks.filter(t=>isActionable(t)).map(t=>({t,p:priority(t)})).sort((a,b)=>b.p-a.p||((a.t.due||'9')<(b.t.due||'9')?-1:1)); }
 function whyTags(t){
   const out=[]; const v=valueScore(t); const st=settings();
   if(v==null) out.push('<span class="tag">Not scored yet</span>');
@@ -325,7 +320,6 @@ function whyTags(t){
   }
   const dl=dueLabel(t); if(dl) out.push(dl);
   if(t.effort==='S') out.push('<span class="tag">Quick win</span>');
-  if(t.energy) out.push(`<span class="tag">${ENERGY.find(e=>e[0]===t.energy)[1]} energy</span>`);
   return out.join('');
 }
 
@@ -477,16 +471,15 @@ function focusView(){
   const todayIds=(S.today&&S.today.date===ymd())?S.today.ids:[];
   let h=`<p class="sub" style="margin:0">${now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</p>
   <h1>What's next?</h1>
-  <div class="row wrap" style="margin:14px 0 16px"><span class="small muted" style="margin-right:4px">Energy right now</span>
-    <div class="chips">${[['any','Any'],...ENERGY].map(([k,l])=>`<button class="chip ${S.energy===k?'on':''}" data-energy="${k}">${l}</button>`).join('')}</div></div>
+  <div style="height:14px"></div>
   <div class="grid two"><div>`;
   if(!S.tasks.length){
     h+=`<div class="card hero"><div class="label">Start here</div><div class="title">Get everything out of your head.</div>
       <div class="ctx">Tap the red + and type each thing you're carrying, one after another. Don't sort them yet — they land in your Inbox and you can add company, project and scores afterwards.</div>
       <div class="actions"><button class="btn primary" data-capture>Start capturing</button><a class="btn" href="#setup">Check your companies</a></div></div>`;
   } else if(!top){
-    h+=`<div class="card hero"><div class="label">All clear</div><div class="title">Nothing actionable${S.energy!=='any'?' at this energy level':''}.</div>
-      <div class="ctx">${S.skipped.size?'You skipped some tasks. ':''}Try another energy level, or review Waiting and Someday in Tasks.</div>
+    h+=`<div class="card hero"><div class="label">All clear</div><div class="title">Nothing actionable right now.</div>
+      <div class="ctx">${S.skipped.size?'You skipped some tasks. ':''}Review Waiting and Someday in Tasks, or capture something new.</div>
       <div class="actions">${S.skipped.size?'<button class="btn" data-unskip>Bring skipped back</button>':''}</div></div>`;
   } else {
     const t=top.t; const inToday=todayIds.includes(t.id);
@@ -559,7 +552,7 @@ function todayView(){
   h+=`<div class="toolbar"><button class="btn primary" data-suggest>Suggest my top ${st.dailyCount}</button>
     <button class="btn" data-pick>+ Add a task</button>
     ${items.length?'<button class="btn ghost" data-clearday>Clear</button>':''}</div>`;
-  if(!items.length) h+=`<div class="card empty">Nothing on today's page yet. “Suggest” picks your highest-priority tasks${S.energy!=='any'?` (energy filter: ${S.energy})`:''}.</div>`;
+  if(!items.length) h+=`<div class="card empty">Nothing on today's page yet. “Suggest” picks your highest-priority tasks.</div>`;
   else h+=`<div class="card list">${items.map((t,i)=>`<div class="trow ${t.status==='done'?'done':''}" data-open="${t.id}">
       <button class="check ${t.status==='done'?'on':''}" data-done="${t.id}">${t.status==='done'?I.check:''}</button>
       <div class="grow"><div class="t">${esc(t.title)}</div><div class="meta"><span class="dot" style="background:${companyColor(t.companyId)}"></span><span class="tiny muted">${esc(shortCtx(t)||'Unsorted')}</span>${dueLabel(t)}</div></div>
@@ -687,14 +680,13 @@ function bindCommon(){
   m.querySelectorAll('[data-setting]').forEach(inp=>inp.onchange=()=>saveSettings({[inp.dataset.setting]:+inp.value}));
 }
 document.addEventListener('click',async e=>{
-  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-energy],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download]');
+  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download]');
   if(!el||el.closest('#layer')) return;
   const d=el.dataset;
   if(d.done){e.stopPropagation(); return toggleDone(d.done);}
   if(d.addtoday){e.stopPropagation(); return addToday([d.addtoday]);}
   if(d.skip){S.skipped.add(d.skip);return render();}
   if(d.unskip!==undefined){S.skipped.clear();return render();}
-  if(d.energy){S.energy=d.energy;return render();}
   if(d.goto){S.tf.status=d.goto;location.hash='tasks';return}
   if(d.capture!==undefined) return openCapture();
   if(d.suggest!==undefined) return suggestToday();
@@ -716,7 +708,7 @@ document.addEventListener('click',async e=>{
   if(d.del){const [coll,id]=d.del.split(':');return confirmBox(`Delete this ${coll.slice(0,-1).replace('companie','company')}?`,'Tasks linked to it stay, but lose the link.',()=>delDoc(coll,id));}
   if(d.critw){const [i,w]=d.critw.split(':').map(Number);const cs=settings().criteria.map(c=>({...c}));cs[i].weight=w;return saveSettings({criteria:cs});}
   if(d.critdel){const i=+d.critdel;return confirmBox('Remove this criterion?','Scores already given against it are ignored.',()=>{const cs=settings().criteria.filter((_,k)=>k!==i);saveSettings({criteria:cs})});}
-  if(d.critadd!==undefined) return promptName('New criterion','e.g. Gives me energy',name=>{const cs=[...settings().criteria,{id:'c'+Date.now().toString(36),name,weight:3}];saveSettings({criteria:cs})});
+  if(d.critadd!==undefined) return promptName('New criterion','e.g. Builds my reputation',name=>{const cs=[...settings().criteria,{id:'c'+Date.now().toString(36),name,weight:3}];saveSettings({criteria:cs})});
   if(d.setnum){const [k,v]=d.setnum.split(':');return saveSettings({[k]:+v});}
   if(d.signin!==undefined) return signIn();
   if(d.signout!==undefined) return signOutNow();
@@ -819,7 +811,7 @@ function openPicker(){
 /* Full editor */
 function openEditor(task,preset={}){
   const isNew=!task;
-  const t=task?JSON.parse(JSON.stringify(task)):{title:'',notes:'',status:'next',companyId:null,productId:null,projectId:null,due:'',deadline:'hard',effort:null,energy:null,scores:{},...preset};
+  const t=task?JSON.parse(JSON.stringify(task)):{title:'',notes:'',status:'next',companyId:null,productId:null,projectId:null,due:'',deadline:'hard',effort:null,scores:{},...preset};
   t.scores=t.scores||{};
   if(isNew&&preset.title===undefined) t.title='';
   const st=settings();
@@ -831,8 +823,7 @@ function openEditor(task,preset={}){
     <label class="f">Status</label>${segHtml('status',STATUSES,t.status||'inbox')}
     <div class="two-col"><div><label class="f">Due date</label><input type="date" class="i" id="ed" value="${esc(t.due||'')}"></div>
       <div><label class="f">Deadline type</label>${segHtml('deadline',[['hard','Hard'],['soft','Soft']],t.deadline||'hard')}</div></div>
-    <div class="two-col"><div><label class="f">Effort</label>${segHtml('effort',EFFORT.map(([k])=>[k,k]),t.effort)}<div class="tiny muted" style="margin-top:4px">S ≤30m · M ≤2h · L half day+</div></div>
-      <div><label class="f">Energy needed</label>${segHtml('energy',ENERGY,t.energy)}</div></div>
+    <label class="f">Effort</label>${segHtml('effort',EFFORT.map(([k,l])=>[k,`${k} · ${l}`]),t.effort)}
     <label class="f">Value</label><div class="card" style="padding:4px 14px">${st.criteria.map(c=>`<div class="crit"><span class="small" style="font-weight:500">${esc(c.name)} <span class="muted tiny">×${c.weight}</span></span>${segHtml('crit:'+c.id,LEVELS.map((l,i)=>[String(i),l]),t.scores[c.id]!=null?String(t.scores[c.id]):null)}</div>`).join('')}</div>
     <div class="card preview" id="prev"></div>
     <label class="f">Notes</label><textarea class="i" id="en" placeholder="Links, context, first step…">${esc(t.notes||'')}</textarea>
