@@ -505,7 +505,7 @@ function doRender(){
   renderStrip();
   if(S.mode==='loading'){ $('#main').innerHTML='<div class="empty">Loading…</div>'; return; }
   if(S.mode==='signin'){ $('#strip').classList.add('hidden'); document.body.classList.remove('focusing'); $('#fab').classList.add('hidden'); $('#tabs').classList.add('hidden'); $('#rail').classList.add('hidden');
-    $('#main').innerHTML=`<div class="signin"><h1>Next</h1><p>Simon's task manager. <i>Private — only ${esc(CFG.allowedEmail||'the owner')} can sign in.</i></p>
+    $('#main').innerHTML=`<div class="signin"><h1>Next</h1><p>Simon's task manager.</p>
       ${S.authError?`<div class="err">${esc(S.authError)}</div>`:''}<button class="gbtn" data-signin>Sign in with Google</button></div>`; return; }
   $('#fab').classList.remove('hidden'); $('#tabs').classList.remove('hidden'); $('#rail').classList.remove('hidden');
   if(S.mode==='demo') html+=`<div class="banner"><b>Demo mode.</b> Firebase isn't configured yet (next/config.js), so nothing here is saved.</div>`;
