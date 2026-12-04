@@ -171,6 +171,13 @@ textarea.i{min-height:70px;resize:vertical}
 .ent input{border:0;background:transparent;outline:none;flex:1;min-width:0;padding:4px 0;font:400 16px/1.3 var(--serif)}
 .ent.lvl1 input{font:700 15px/1 var(--display);text-transform:uppercase;letter-spacing:-.03em}
 .ent input:focus{box-shadow:0 2px 0 var(--yellow)}
+.ent{flex-wrap:wrap;row-gap:2px}
+.entname{flex:1 1 auto;min-width:min(100%,200px);text-align:left;padding:4px 0;font:400 16px/1.3 var(--serif);display:flex;align-items:center;gap:8px;color:#000}
+.entname span{overflow-wrap:anywhere}
+.ent.lvl1 .entname{font:700 15px/1 var(--display);text-transform:uppercase;letter-spacing:-.03em}
+.entname svg{width:15px;height:15px;flex-shrink:0;opacity:.35}
+.entname:hover svg{opacity:1}
+.entname:hover span{box-shadow:0 2px 0 var(--yellow)}
 .kind{font:700 9.5px/1 var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--faint);width:72px;flex-shrink:0}
 .mover{display:flex;flex-shrink:0}
 .mover .iconbtn{width:32px;height:32px;border:1.5px solid #000;margin-left:-1.5px;background:#fff}
@@ -253,6 +260,7 @@ const I = {
   today:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h11a2 2 0 0 1 2 2v16l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 12h6"/></svg>',
   tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',
   goals:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>',
+  pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
   play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
   setup:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -786,18 +794,18 @@ function setupView(){
   if(!comps.length) h+='<div class="empty">No companies yet.</div>';
   for(const c of comps){
     h+=`<div class="ent lvl1">${R?mover('companies',c.id,comps):''}<button class="dot" style="background:${c.color};width:16px;height:16px" data-recolor="${c.id}" title="Change colour"></button>
-      <input value="${esc(c.name)}" data-rename="companies:${c.id}" aria-label="Company name">
+      <button class="entname" data-renameent="companies:${c.id}" aria-label="Rename ${esc(c.name)}"><span>${esc(c.name)}</span>${I.pen}</button>
       <span class="addbtns row" style="gap:0"><button class="btn sm ghost" data-newprod="${c.id}">+ Product</button><button class="btn sm ghost" data-newproj="${c.id}">+ Project</button></span>
       <button class="iconbtn" data-del="companies:${c.id}">${I.trash}</button></div>`;
     const prods=productsOf(c.id);
     for(const p of prods){
-      h+=`<div class="ent l2">${R?mover('products',p.id,prods):''}<span class="kind">Product</span><input value="${esc(p.name)}" data-rename="products:${p.id}"><span class="addbtns"><button class="btn sm ghost" data-newproj="${c.id}:${p.id}">+ Project</button></span><button class="iconbtn" data-del="products:${p.id}">${I.trash}</button></div>`;
+      h+=`<div class="ent l2">${R?mover('products',p.id,prods):''}<span class="kind">Product</span><button class="entname" data-renameent="products:${p.id}" aria-label="Rename ${esc(p.name)}"><span>${esc(p.name)}</span>${I.pen}</button><span class="addbtns"><button class="btn sm ghost" data-newproj="${c.id}:${p.id}">+ Project</button></span><button class="iconbtn" data-del="products:${p.id}">${I.trash}</button></div>`;
       const pj=projectsOf(c.id,p.id); for(const pr of pj) h+=projEnt(pr,'l3',pj);
     }
     const pj0=projectsOf(c.id,null); for(const pr of pj0) h+=projEnt(pr,'l2',pj0);
   }
   h+=`<div class="ent"><button class="btn sm" data-newco>${I.plus.replace('<svg','<svg width="16" height="16"')} Add company</button></div></div>
-  <p class="tiny muted">Tap a name to rename it. Tap Reorder to move companies, products and projects up or down — the order carries through to every list and menu. Products are optional — use them where a company has distinct lines (e.g. Redfront: Consultancy, Training).</p>
+  <p class="tiny muted">Tap a name to rename it (companies also have a short label for task cards). Tap Reorder to move companies, products and projects up or down — the order carries through to every list and menu. Products are optional — use them where a company has distinct lines (e.g. Redfront: Consultancy, Training).</p>
 
   <h2>What makes a task valuable</h2>
   <div class="card pad"><p class="small muted" style="margin-top:0">Each task gets rated None / Low / Med / High against these. The weight says how much each one counts.</p>
@@ -833,7 +841,7 @@ function moveEnt(coll,id,dir){
   sibs.forEach((x,k)=>{ if(x.order!==k){ const nx={...x,order:k}; const arr=S[coll]; const idx=arr.findIndex(a=>a.id===x.id); if(idx>-1) arr[idx]=nx; saveDoc(coll,x.id,nx);} });
   render();
 }
-function projEnt(pr,lvl,sibs){return `<div class="ent ${lvl}">${S.reorder?mover('projects',pr.id,sibs):''}<span class="kind">Project</span><input value="${esc(pr.name)}" data-rename="projects:${pr.id}" style="${pr.archived?'color:var(--faint)':''}">
+function projEnt(pr,lvl,sibs){return `<div class="ent ${lvl}">${S.reorder?mover('projects',pr.id,sibs):''}<span class="kind">Project</span><button class="entname" data-renameent="projects:${pr.id}" aria-label="Rename ${esc(pr.name)}" style="${pr.archived?'color:var(--faint)':''}"><span>${esc(pr.name)}</span>${I.pen}</button>
   ${(()=>{const g=findKR(pr.krId);return g?`<span class="tag goaltag" title="${esc(g.o.title)}">→ ${esc(g.k.title)}</span>`:''})()}
   <button class="btn sm ghost" data-archive="${pr.id}">${pr.archived?'Unarchive':'Archive'}</button><button class="iconbtn" data-del="projects:${pr.id}">${I.trash}</button></div>`}
 
@@ -848,7 +856,7 @@ function bindCommon(){
   m.querySelectorAll('[data-setting]').forEach(inp=>inp.onchange=()=>saveSettings({[inp.dataset.setting]:+inp.value}));
 }
 document.addEventListener('click',async e=>{
-  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download],[data-q],[data-newobj],[data-editobj],[data-checkin],[data-linkkr],[data-dropstrat],[data-start],[data-park],[data-fdone],[data-fstop]');
+  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download],[data-q],[data-newobj],[data-editobj],[data-checkin],[data-linkkr],[data-dropstrat],[data-start],[data-park],[data-fdone],[data-fstop],[data-renameent]');
   if(!el||el.closest('#layer')) return;
   const d=el.dataset;
   if(d.done){e.stopPropagation(); return toggleDone(d.done);}
@@ -879,6 +887,7 @@ document.addEventListener('click',async e=>{
   if(d.critadd!==undefined) return promptName('New criterion','e.g. Builds my reputation',name=>{const cs=[...settings().criteria,{id:'c'+Date.now().toString(36),name,weight:3}];saveSettings({criteria:cs})});
   if(d.setnum){const [k,v]=d.setnum.split(':');return saveSettings({[k]:+v});}
   if(d.start){e.stopPropagation();return startTask(d.start);}
+  if(d.renameent){const [coll,id]=d.renameent.split(':');return openRename(coll,id);}
   if(d.park!==undefined) return openPark();
   if(d.fdone!==undefined) return finishActive(true);
   if(d.fstop!==undefined) return finishActive(false);
@@ -1014,6 +1023,21 @@ function closeSheet(){$('#layer').innerHTML='';document.removeEventListener('key
 function confirmBox(title,body,yes){
   openSheet(`<h3>${esc(title)}</h3><p class="muted">${esc(body)}</p><div class="sheet-actions"><button class="btn" data-c="no">Cancel</button><button class="btn primary" data-c="yes">Delete</button></div>`,sh=>{
     sh.querySelector('[data-c=no]').onclick=closeSheet; sh.querySelector('[data-c=yes]').onclick=()=>{closeSheet();yes()};
+  });
+}
+function openRename(coll,id){
+  const o=byId(S[coll],id); if(!o) return;
+  const kind={companies:'company',products:'product',projects:'project'}[coll];
+  openSheet(`<h3>Rename ${kind}</h3>
+    <label class="f">Name</label><input class="i big" id="rn" value="${esc(o.name)}" autocomplete="off">
+    ${coll==='companies'?`<label class="f">Short label <span class="muted" style="text-transform:none;font-weight:400">(used on task cards, e.g. RF)</span></label><input class="i" id="rs" value="${esc(o.short||'')}" maxlength="8" autocomplete="off">`:''}
+    <div class="sheet-actions"><button class="btn" data-c="no">Cancel</button><button class="btn primary" data-c="yes">Save</button></div>`,sh=>{
+    const inp=sh.querySelector('#rn'); setTimeout(()=>{inp.focus();inp.select()},60);
+    const go=()=>{const v=inp.value.trim(); if(!v){inp.focus();return toast('Name can’t be empty')}
+      const nx={...o,name:v}; const sh2=sh.querySelector('#rs'); if(sh2) nx.short=sh2.value.trim();
+      closeSheet(); if(v!==o.name||nx.short!==o.short){saveDoc(coll,id,nx);toast('Renamed')}};
+    sh.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}});
+    sh.querySelector('[data-c=no]').onclick=closeSheet; sh.querySelector('[data-c=yes]').onclick=go;
   });
 }
 function promptName(title,ph,done){
