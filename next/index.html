@@ -179,17 +179,24 @@ textarea.i{min-height:70px;resize:vertical}
 .reorder-on .ent .addbtns,.reorder-on .ent [data-del],.reorder-on .ent [data-archive]{display:none}
 input[type=range]{width:100%;accent-color:#000}
 .hidden{display:none!important}
-.strip{position:sticky;top:0;z-index:30;max-width:956px;margin:5% auto 0;background:#000;color:#fff;display:flex;align-items:center;gap:12px;padding:10px 12px calc(10px);flex-wrap:wrap}
-.strip .lab{background:var(--yellow);color:#000;font:700 10px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;padding:5px 7px;white-space:nowrap}
-.strip .tt{flex:1;min-width:160px;font:400 18px/1.2 var(--serif)}
-.strip .tt small{display:block;font-size:13px;color:#bbb;font-style:italic;margin-top:2px}
-.strip .mins{font:500 13px/1 var(--mono);color:var(--yellow);white-space:nowrap}
-.strip .btn{border-color:#fff;background:#000;color:#fff}
-.strip .btn:hover{background:#222}
-.strip .btn.park{background:var(--yellow);color:#000;border-color:var(--yellow)}
-.strip .btn.park:hover{background:#f0f000}
-.strip .acts{display:flex;gap:6px;flex-wrap:wrap}
-@media (max-width:600px){.strip{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;z-index:22;padding:9px 12px calc(9px + var(--safe-b))}.strip .tt{font-size:16px;min-width:0}.strip .acts{width:100%}.strip .acts .btn{flex:1}body.focusing{padding-bottom:calc(140px + var(--safe-b))}}
+/* full-screen focus */
+#strip.strip{position:fixed;inset:0;max-width:none;margin:0;z-index:35;display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;
+  background:#ddd url('/css/DSC00152.jpg');background-size:cover;background-position:center;padding:5%;padding-top:calc(5% + var(--safe-t));padding-bottom:calc(5% + var(--safe-b));overflow:auto;color:#000}
+#strip.hidden{display:none!important}
+.strip:not(.hidden) + #wrap{margin-top:5%}
+body.focusing{overflow:hidden;padding-bottom:5%}
+.fs-box{position:relative;background:#fff;width:100%;max-width:860px;box-sizing:content-box;padding:calc(var(--base)*2) calc(var(--base)*2) calc(var(--base)*2);margin:auto}
+.fs-lab{display:inline-block;background:#ff0;font:700 12px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;padding:7px 9px}
+.fs-title{font:400 clamp(30px,5vw,54px)/1.12 var(--serif);margin:22px min(140px,22%) 14px 0}
+.fs-ctx{display:flex;align-items:center;gap:8px;color:var(--muted);font-style:italic;font-size:17px;margin-top:4px}
+.fs-notes{margin-top:18px;font-size:17px;white-space:pre-wrap;color:#333;max-height:30vh;overflow:auto;border-left:3px solid #ff0;padding-left:12px}
+.fs-time{font:700 clamp(34px,6vw,64px)/1 var(--display);letter-spacing:-.05em;margin:30px 0 24px}
+.fs-acts{display:flex;gap:8px;flex-wrap:wrap}
+.fs-acts .btn{padding:14px 20px;font-size:13px}
+.fs-back{margin-top:18px;font-style:italic;color:var(--muted)}
+.fs-park{position:absolute;right:calc(var(--base) * -1.2);top:calc(var(--base) * -1.2);width:150px;max-width:20%;aspect-ratio:1/1;border:10px solid #fff;border-radius:50%;box-shadow:-5px 5px 12px #ddd;background:#ff0;color:#000;display:grid;place-items:center}
+.fs-park svg{width:42%;height:42%}
+@media screen and (max-device-width:1024px){.fs-park{border-width:6px}.fs-acts .btn{flex:1}}
 .hero.doing{border-width:3px}
 .hero.doing .label{background:#000;color:var(--yellow)}
 .playbtn{width:30px;height:30px;border:1.5px solid #000;display:grid;place-items:center;flex-shrink:0;background:#fff}
@@ -230,7 +237,7 @@ input[type=range]{width:100%;accent-color:#000}
 </style>
 </head>
 <body>
-<div class="sitehead"><div class="sitebar"><a href="/">mistergough.com</a><span id="rail"></span></div></div>
+<div class="sitehead"><div class="sitebar"><span id="rail"></span></div></div>
 <div class="strip hidden" id="strip"></div>
 <div id="wrap">
   <button class="fab" id="fab" aria-label="Capture a task"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -482,7 +489,7 @@ let renderQueued=false;
 function render(){ if(renderQueued) return; renderQueued=true; requestAnimationFrame(()=>{renderQueued=false; doRender();}); }
 function doRender(){
   $('#tabs').innerHTML=navHtml();
-  $('#rail').innerHTML=VIEWS.map(([k,l])=>` | <a href="#${k}" class="${view()===k?'on':''}">${l}</a>`).join('');
+  $('#rail').innerHTML=VIEWS.map(([k,l])=>`<a href="#${k}" class="${view()===k?'on':''}">${l}</a>`).join(' | ');
   const allReady=Object.values(S.ready).every(Boolean);
   let html='';
   renderStrip();
@@ -616,12 +623,6 @@ function todayView(){
       <div class="grow"><div class="t">${esc(t.title)}</div><div class="meta"><span class="dot" style="background:${companyColor(t.companyId)}"></span><span class="tiny muted">${esc(shortCtx(t)||'Unsorted')}</span>${dueLabel(t)}</div></div>
       <button class="iconbtn" data-move="${i}:-1" ${i===0?'disabled':''}>${I.up}</button><button class="iconbtn" data-move="${i}:1" ${i===items.length-1?'disabled':''}>${I.down}</button>
       ${t.status!=='done'&&activeTask()?.id!==t.id?`<button class="playbtn" data-start="${t.id}" aria-label="Start">${I.play}</button>`:''}<button class="iconbtn" data-unday="${t.id}">${I.x}</button></div>`).join('')}</div>`;
-  if(items.length){
-    h+=`<h2>For your notebook</h2>
-    <div class="row wrap" style="margin-bottom:10px;gap:8px"><button class="chip ${st.showContext?'on':''}" data-togglectx>Show company / project</button><span class="grow"></span><button class="btn sm primary" data-copy>Copy list</button></div>
-    <div class="journal" id="journal">${esc(journalText(items))}</div>
-    <p class="tiny muted">Key: • to do · × done · › migrated. Tap “Copy list” to paste into Notes, or just write it straight across.</p>`;
-  }
   return h;
 }
 function journalText(items){
@@ -923,9 +924,20 @@ function renderStrip(){
   if(!t){el.classList.add('hidden');el.innerHTML='';return}
   const back=stackTasks()[0];
   el.classList.remove('hidden');
-  el.innerHTML=`<span class="lab">Doing now</span><div class="tt">${esc(t.title)}${back?`<small>then back to: ${esc(back.title)}</small>`:''}</div>
-    <span class="mins">${fmtMins(minsSince(S.focus.startedAt))}</span>
-    <div class="acts"><button class="btn sm park" data-park>Park a thought</button><button class="btn sm" data-fdone>${I.check.replace('<svg','<svg width="14" height="14"')} Done</button><button class="btn sm" data-fstop>${back?'Pause · go back':'Stop'}</button></div>`;
+  const c=ctx(t); const g=goalOf(t);
+  el.innerHTML=`<div class="fs-box">
+    <button class="fs-park" data-park aria-label="Park a thought"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <span class="fs-lab">Doing now</span>
+    <div class="fs-title">${esc(t.title)}</div>
+    ${c?`<div class="fs-ctx"><span class="dot" style="background:${companyColor(t.companyId)}"></span>${esc(c)}</div>`:''}
+    ${g&&g.o.quarter===qOf()?`<div class="fs-ctx">→ ${esc(g.k.title)}</div>`:''}
+    ${t.notes?`<div class="fs-notes">${esc(t.notes)}</div>`:''}
+    <div class="fs-time">${fmtMins(minsSince(S.focus.startedAt))}</div>
+    <div class="fs-acts"><button class="btn ok" data-fdone>${I.check.replace('<svg','<svg width="16" height="16"')} Done</button>
+      <button class="btn" data-park>Park a thought</button>
+      <button class="btn" data-fstop>${back?'Pause · go back':'Stop'}</button></div>
+    ${back?`<div class="fs-back">Then back to: ${esc(back.title)}</div>`:''}
+  </div>`;
 }
 setInterval(()=>{if(activeTask())renderStrip()},30000);
 function startTask(id){
