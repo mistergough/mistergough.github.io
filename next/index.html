@@ -619,8 +619,8 @@ function focusView(){
   <div class="grid two"><div>`;
   if(!S.tasks.length){
     h+=`<div class="card hero"><div class="label">Start here</div><div class="title">Get everything out of your head.</div>
-      <div class="ctx">Tap the red + and type each thing you're carrying, one after another. Don't sort them yet — they land in your Inbox and you can add company, project and scores afterwards.</div>
-      <div class="actions"><button class="btn primary" data-capture>Start capturing</button><a class="btn" href="#setup">Check your companies</a></div></div>`;
+      <div class="ctx">Tap the red + and type each thing you're carrying, one after another. Don't sort them yet — they land in your Inbox and you can add entity, project and scores afterwards.</div>
+      <div class="actions"><button class="btn primary" data-capture>Start capturing</button><a class="btn" href="#setup">Check your entities</a></div></div>`;
   } else if(!top){
     h+=`<div class="card hero"><div class="label">All clear</div><div class="title">Nothing actionable right now.</div>
       <div class="ctx">${S.skipped.size?'You skipped some tasks. ':''}Review Waiting and Someday in Tasks, or capture something new.</div>
@@ -678,10 +678,10 @@ function companyBars(){
   const open=S.tasks.filter(t=>isActionable(t)||t.status==='waiting');
   const rows=sortedCompanies().map(c=>{const ts=open.filter(t=>t.companyId===c.id);return{c,n:ts.length,top:ts.length?Math.max(...ts.map(priority)):0}});
   const uns=open.filter(t=>!t.companyId).length; const max=Math.max(1,...rows.map(r=>r.n),uns);
-  if(!rows.length) return '<div class="card pad small muted">Add companies in Setup.</div>';
+  if(!rows.length) return '<div class="card pad small muted">Add entities in Setup.</div>';
   return `<div class="card pad">${rows.map(r=>`<div style="margin:6px 0 12px"><div class="row small"><span class="dot" style="background:${r.c.color}"></span><span class="grow" style="font-weight:500">${esc(r.c.name)}</span><span class="muted">${r.n} open${r.n?` · top ${r.top}`:''}</span></div>
     <div class="bar" style="margin-top:6px"><i style="width:${r.n/max*100}%;background:${r.c.color}"></i></div></div>`).join('')}
-    ${uns?`<div class="row small muted" style="margin-top:4px"><span class="dot" style="background:var(--faint)"></span>${uns} with no company yet</div>`:''}</div>`;
+    ${uns?`<div class="row small muted" style="margin-top:4px"><span class="dot" style="background:var(--faint)"></span>${uns} with no entity yet</div>`:''}</div>`;
 }
 
 /* ----- Today ----- */
@@ -777,9 +777,9 @@ function tasksView(){
   const sorter={priority:(a,b)=>priority(b)-priority(a), due:(a,b)=>(a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:priority(b)-priority(a), recent:(a,b)=>(b.createdAt||0)-(a.createdAt||0)}[f.sort];
   ts.sort(sorter);
   const statusChips=[['open','Open'],['inbox','Inbox'],['next','Next'],['waiting','Waiting'],['someday','Someday'],['overdue','Overdue'],['unscored','Unscored'],['done','Done']];
-  let h=`<h1>All tasks</h1><p class="sub">${S.tasks.filter(isOpen).length} open across ${S.companies.length} companies</p>${tmodeSeg()}
+  let h=`<h1>All tasks</h1><p class="sub">${S.tasks.filter(isOpen).length} open across ${S.companies.length} entit${S.companies.length===1?'y':'ies'}</p>${tmodeSeg()}
   <div class="toolbar"><div class="search grow" style="min-width:200px">${I.search}<input class="i" id="tq" placeholder="Search tasks" value="${esc(f.q)}"></div>
-    <select class="i" id="tco"><option value="">All companies</option>${sortedCompanies().map(c=>`<option value="${c.id}" ${f.company===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="none" ${f.company==='none'?'selected':''}>No company</option></select>
+    <select class="i" id="tco"><option value="">All entities</option>${sortedCompanies().map(c=>`<option value="${c.id}" ${f.company===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="none" ${f.company==='none'?'selected':''}>No entity</option></select>
     <select class="i" id="tsort">${[['priority','By priority'],['due','By due date'],['recent','Newest first']].map(([k,l])=>`<option value="${k}" ${f.sort===k?'selected':''}>${l}</option>`).join('')}</select></div>
   <div class="chips" style="margin-bottom:16px">${statusChips.map(([k,l])=>`<button class="chip ${f.status===k?'on':''}" data-tstatus="${k}">${l}</button>`).join('')}</div>`;
   if(!ts.length) return h+`<div class="card empty">No tasks match.</div>`;
@@ -838,7 +838,7 @@ function goalsView(){
       </div>`;
     }
   }
-  if(!S.companies.length) h+='<div class="card empty">Add companies in Setup first.</div>';
+  if(!S.companies.length) h+='<div class="card empty">Add entities in Setup first.</div>';
   h+=`<p class="tiny muted" style="margin-top:24px">Tasks linked to a key result (directly, or through their project) get up to +${st.goalBonus} priority. The bonus is biggest for high-priority objectives whose key results are behind; achieved key results keep only a small bonus. Change the maximum in Setup.</p>`;
   return h;
 }
@@ -898,7 +898,7 @@ function openLinkProjects(oid,kid){
   const o=byId(S.objectives,oid); const k=o.krs.find(x=>x.id===kid);
   const projs=S.projects.filter(p=>p.companyId===o.companyId&&!p.archived).sort((a,b)=>{const pa=byId(S.products,a.productId)?.order??-1,pb=byId(S.products,b.productId)?.order??-1;return (pa-pb)||byOrder(a,b)});
   openSheet(`<h3>Link projects</h3><p class="small muted" style="margin-top:-6px">Tasks in these projects will count towards <b>${esc(k.title)}</b>.</p>
-    <div class="card list">${projs.map(p=>{const other=p.krId&&p.krId!==kid?findKR(p.krId):null;return `<div class="trow" data-lp="${p.id}"><span class="check ${p.krId===kid?'on':''}">${p.krId===kid?I.check:''}</span><div class="grow"><div class="t">${esc(p.name)}</div><div class="meta"><span class="tiny muted">${esc(byId(S.products,p.productId)?.name||'')}${other?` · now linked to “${esc(other.k.title)}”`:''}</span></div></div></div>`}).join('')||'<div class="empty">No projects for this company yet — add them in Setup.</div>'}</div>
+    <div class="card list">${projs.map(p=>{const other=p.krId&&p.krId!==kid?findKR(p.krId):null;return `<div class="trow" data-lp="${p.id}"><span class="check ${p.krId===kid?'on':''}">${p.krId===kid?I.check:''}</span><div class="grow"><div class="t">${esc(p.name)}</div><div class="meta"><span class="tiny muted">${esc(byId(S.products,p.productId)?.name||'')}${other?` · now linked to “${esc(other.k.title)}”`:''}</span></div></div></div>`}).join('')||'<div class="empty">No projects for this entity yet — add them in Setup.</div>'}</div>
     <div class="sheet-actions"><button class="btn primary" data-c="done">Done</button></div>`,sh=>{
     sh.querySelector('.list').onclick=e=>{const r=e.target.closest('[data-lp]');if(!r)return;const p=byId(S.projects,r.dataset.lp);const on=p.krId===kid;const np={...p,krId:on?null:kid};
       const i=S.projects.findIndex(x=>x.id===p.id);S.projects[i]=np;saveDoc('projects',p.id,np);
@@ -912,9 +912,9 @@ function setupView(){
   const st=settings();
   const comps=sortedCompanies(); const R=S.reorder;
   let h=`<h1>Setup</h1><p class="sub">Your structure and how tasks get scored.</p>
-  <div class="row" style="margin:34px 0 12px"><h2 class="grow" style="margin:0">Companies, programmes &amp; projects</h2><button class="btn sm ${R?'ok':''}" data-reorder>${R?'Done':'Reorder'}</button></div>
+  <div class="row" style="margin:34px 0 12px"><h2 class="grow" style="margin:0">Entities, programmes &amp; projects</h2><button class="btn sm ${R?'ok':''}" data-reorder>${R?'Done':'Reorder'}</button></div>
   <div class="card ${R?'reorder-on':''}">`;
-  if(!comps.length) h+='<div class="empty">No companies yet.</div>';
+  if(!comps.length) h+='<div class="empty">No entities yet.</div>';
   for(const c of comps){
     h+=`<div class="ent lvl1">${R?mover('companies',c.id,comps):''}<button class="dot" style="background:${c.color};width:16px;height:16px" data-recolor="${c.id}" title="Change colour"></button>
       <button class="entname" data-renameent="companies:${c.id}" aria-label="Rename ${esc(c.name)}"><span>${esc(c.name)}</span>${I.pen}</button>
@@ -927,8 +927,8 @@ function setupView(){
     }
     const pj0=projectsOf(c.id,null); for(const pr of pj0) h+=projEnt(pr,'l2',pj0);
   }
-  h+=`<div class="ent"><button class="btn sm" data-newco>${I.plus.replace('<svg','<svg width="16" height="16"')} Add company</button></div></div>
-  <p class="tiny muted">Tap a name to rename it (companies also have a short label for task cards). Tap Reorder to move companies, programmes and projects up or down — the order carries through to every list and menu. Programmes are optional — use them for a strand of work inside a company (e.g. Redfront: Consultancy, Training, Media).</p>
+  h+=`<div class="ent"><button class="btn sm" data-newco>${I.plus.replace('<svg','<svg width="16" height="16"')} Add entity</button></div></div>
+  <p class="tiny muted">Tap a name to rename it (entities also have a short label for task cards). Tap Reorder to move entities, programmes and projects up or down — the order carries through to every list and menu. Programmes are optional — use them for a strand of work inside an entity (e.g. Redfront: Consultancy, Training, Media).</p>
 
   <h2>What makes a task valuable</h2>
   <div class="card pad"><p class="small muted" style="margin-top:0">Each task gets rated None / Low / Med / High against these. The weight says how much each one counts.</p>
@@ -1000,12 +1000,12 @@ document.addEventListener('click',async e=>{
   if(d.tstatus){S.tf.status=d.tstatus;return render();}
   if(d.tmode){S.tmode=d.tmode;return render();}
   if(d.collapse){S.collapsed.has(d.collapse)?S.collapsed.delete(d.collapse):S.collapsed.add(d.collapse);return render();}
-  if(d.newco!==undefined) return promptName('New company','e.g. Clockwork Hive',name=>{const id=newId('companies');saveDoc('companies',id,{name,short:'',color:PALETTE[S.companies.length%PALETTE.length],order:S.companies.reduce((m,c)=>Math.max(m,(c.order??0)+1),0)})});
+  if(d.newco!==undefined) return promptName('New entity','e.g. Clockwork Hive',name=>{const id=newId('companies');saveDoc('companies',id,{name,short:'',color:PALETTE[S.companies.length%PALETTE.length],order:S.companies.reduce((m,c)=>Math.max(m,(c.order??0)+1),0)})});
   if(d.newprod) return promptName('New programme','e.g. Training',name=>{const id=newId('products');saveDoc('products',id,{name,companyId:d.newprod,order:productsOf(d.newprod).length})});
   if(d.newproj){const [cid,pid]=d.newproj.split(':');return promptName('New project','e.g. Q1 course launch',name=>{const id=newId('projects');saveDoc('projects',id,{name,companyId:cid,productId:pid||null,archived:false,order:projectsOf(cid,pid).length})});}
   if(d.archive){const pr=byId(S.projects,d.archive);return saveDoc('projects',pr.id,{...pr,archived:!pr.archived});}
   if(d.recolor){const c=byId(S.companies,d.recolor);const i=(PALETTE.indexOf(c.color)+1)%PALETTE.length;return saveDoc('companies',c.id,{...c,color:PALETTE[i]});}
-  if(d.del){const [coll,id]=d.del.split(':');return confirmBox(`Delete this ${({companies:'company',products:'programme',projects:'project'}[coll]||coll.slice(0,-1))}?`,'Tasks linked to it stay, but lose the link.',()=>delDoc(coll,id));}
+  if(d.del){const [coll,id]=d.del.split(':');return confirmBox(`Delete this ${({companies:'entity',products:'programme',projects:'project'}[coll]||coll.slice(0,-1))}?`,'Tasks linked to it stay, but lose the link.',()=>delDoc(coll,id));}
   if(d.critw){const [i,w]=d.critw.split(':').map(Number);const cs=settings().criteria.map(c=>({...c}));cs[i].weight=w;return saveSettings({criteria:cs});}
   if(d.critdel){const i=+d.critdel;return confirmBox('Remove this criterion?','Scores already given against it are ignored.',()=>{const cs=settings().criteria.filter((_,k)=>k!==i);saveSettings({criteria:cs})});}
   if(d.critadd!==undefined) return promptName('New criterion','e.g. Builds my reputation',name=>{const cs=[...settings().criteria,{id:'c'+Date.now().toString(36),name,weight:3}];saveSettings({criteria:cs})});
@@ -1156,7 +1156,7 @@ function confirmBox(title,body,yes){
 }
 function openRename(coll,id){
   const o=byId(S[coll],id); if(!o) return;
-  const kind={companies:'company',products:'programme',projects:'project'}[coll];
+  const kind={companies:'entity',products:'programme',projects:'project'}[coll];
   openSheet(`<h3>Rename ${kind}</h3>
     <label class="f">Name</label><input class="i big" id="rn" value="${esc(o.name)}" autocomplete="off">
     ${coll==='companies'?`<label class="f">Short label <span class="muted" style="text-transform:none;font-weight:400">(used on task cards, e.g. RF)</span></label><input class="i" id="rs" value="${esc(o.short||'')}" maxlength="8" autocomplete="off">`:''}
@@ -1182,7 +1182,7 @@ function openCapture(){
   let count=0;
   openSheet(`<h3>Capture</h3><p class="small muted" style="margin-top:-6px">Type it, hit return, type the next one. They go to your Inbox to sort later.</p>
     <input class="i big" id="cap" placeholder="What's on your mind?" enterkeyhint="done" autocomplete="off">
-    <label class="f">Company (optional)</label><div class="chips" id="capco"><button class="chip on" data-co="">None</button>${sortedCompanies().map(c=>`<button class="chip" data-co="${c.id}"><span class="dot" style="background:${c.color}"></span> ${esc(c.short||c.name)}</button>`).join('')}</div>
+    <label class="f">Entity (optional)</label><div class="chips" id="capco"><button class="chip on" data-co="">None</button>${sortedCompanies().map(c=>`<button class="chip" data-co="${c.id}"><span class="dot" style="background:${c.color}"></span> ${esc(c.short||c.name)}</button>`).join('')}</div>
     <p class="small muted" id="capcount" style="min-height:20px"></p>
     <div class="sheet-actions"><button class="btn" data-c="detail">Add details…</button><button class="btn primary" data-c="close">Done</button></div>`,sh=>{
     const inp=sh.querySelector('#cap'); let co=''; setTimeout(()=>inp.focus(),60);
@@ -1220,7 +1220,7 @@ function openEditor(task,preset={}){
   const pend=[], unbAdd=new Set(), unbRem=new Set();
   openSheet(`<h3>${isNew?'New task':'Edit task'}</h3>${task?chainHtml(task):''}
     <input class="i big" id="et" placeholder="What needs doing?" value="${esc(t.title)}">
-    <div class="two-col"><div><label class="f">Company</label><select class="i" id="ec"></select></div><div><label class="f">Programme</label><select class="i" id="ep"></select></div></div>
+    <div class="two-col"><div><label class="f">Entity</label><select class="i" id="ec"></select></div><div><label class="f">Programme</label><select class="i" id="ep"></select></div></div>
     <label class="f">Project</label><div class="row"><select class="i" id="epr"></select><button class="btn sm" id="newpr" type="button">New</button></div>
     <label class="f">Goal</label><select class="i" id="eg"></select>
     <label class="f">Needs first</label><div id="dneed"></div><div class="deppick" id="pneed"></div>
@@ -1258,7 +1258,7 @@ function openEditor(task,preset={}){
     ep.onchange=()=>{t.productId=ep.value||null; if(t.projectId){const pr=byId(S.projects,t.projectId); if(pr&&pr.productId&&pr.productId!==t.productId)t.projectId=null} fill()};
     epr.onchange=()=>{t.projectId=epr.value||null; const pr=byId(S.projects,t.projectId); if(pr&&pr.productId){t.productId=pr.productId;fill()} else fillGoal(); upd()};
     sh.querySelector('#newpr').onclick=()=>{
-      if(!t.companyId) return toast('Pick a company first');
+      if(!t.companyId) return toast('Pick an entity first');
       prompt2(sh); };
     function prompt2(sheet){ // inline project creation
       const row=sheet.querySelector('#newpr').parentElement;
