@@ -186,6 +186,42 @@ textarea.i{min-height:70px;resize:vertical}
 .reorder-on .ent .addbtns,.reorder-on .ent [data-del],.reorder-on .ent [data-archive]{display:none}
 input[type=range]{width:100%;accent-color:#000}
 .hidden{display:none!important}
+.trow.blocked .t{color:var(--muted)}
+.trow.blocked .check{border-style:dashed}
+.tag.blk{background:#fff;border:1px dashed #000;color:#000;font-style:italic}
+.tag.unb{background:var(--yellow);color:#000;font-style:normal}
+.toastbtn{margin-left:12px;background:var(--yellow);color:#000;font:700 11px/1 var(--display);text-transform:uppercase;padding:7px 10px}
+.chain{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;font-size:15px;line-height:1.35;color:var(--muted);font-style:italic;margin:10px 0 4px}
+.chain b{color:#000;font-style:normal;font-weight:400;background:var(--yellow);padding:0 4px}
+.chain a{color:#000;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-style:normal}
+.chain .ch-arr{color:#000;font-style:normal}
+.chain .ch-kr,.chain .ch-obj{color:#000}
+.chain .ch-obj{font-weight:400;border-bottom:2px solid #000}
+.deprow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:16px}
+.deprow:first-child{border-top:0}
+.deprow .check{width:20px;height:20px}
+.deppick{position:relative;margin-top:6px}
+.depres{margin-top:4px;max-height:240px;overflow:auto}
+.depres .trow{padding:9px 12px}
+.addlink{font:700 11px/1 var(--display);text-transform:uppercase;text-decoration:underline;text-underline-offset:3px;padding:8px 0;margin-right:16px}
+.mco{margin-bottom:16px}
+.mco>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;font:700 15px/1 var(--display);text-transform:uppercase;letter-spacing:-.03em}
+.mco>summary::-webkit-details-marker{display:none}
+.mco[open]>summary .caret{transform:none}.mco:not([open])>summary .caret{transform:rotate(-90deg)}
+.mobj{padding:12px 14px 6px;border-top:1.5px solid #000;font:400 19px/1.25 var(--serif);background:#fafae0}
+.mobj small{display:block;font:700 9.5px/1 var(--display);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px}
+.mkr{padding:8px 14px 8px 28px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:baseline;background:#fffff0}
+.mkr .grow{font-size:16px}
+.msec{padding:10px 14px 6px;border-top:1.5px solid #000;font:700 10px/1 var(--display);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.mproj{padding:8px 14px 4px;font-size:14px;font-style:italic;color:var(--muted);border-top:1px solid var(--line)}
+.mrow{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);cursor:pointer}
+.mrow:hover{background:#fafae0}
+.mrow .t{font-size:16px;line-height:1.3}
+.mrow .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.mrow .meta .tag,.trow .meta .tag.blk,.trow .meta .tag.unb,.why .tag.unb{white-space:normal}
+.mkr{flex-wrap:wrap}
+.mrow .arrow{font-style:normal;color:#000;flex-shrink:0}
+.mrow.blocked .t{color:var(--muted)}
 /* full-screen focus */
 #strip.strip{position:fixed;inset:0;max-width:none;margin:0;z-index:35;display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;
   background:#ddd url('/css/DSC00152.jpg');background-size:cover;background-position:center;padding:5%;padding-top:calc(5% + var(--safe-t));padding-bottom:calc(5% + var(--safe-b));overflow:auto;color:#000}
@@ -294,7 +330,7 @@ const S = {
   objectives:[], goalQ:null,
   ready:{companies:false,products:false,projects:false,tasks:false,objectives:false,config:false},
   skipped:new Set(), collapsed:new Set(),
-  tf:{q:'',company:'',status:'open',sort:'priority'}, offline:false, stale:false
+  tmode:'list', tf:{q:'',company:'',status:'open',sort:'priority'}, offline:false, stale:false
 };
 let DB = null;
 
@@ -329,6 +365,9 @@ function shortCtx(t){
   const c=byId(S.companies,t.companyId); const pr=byId(S.projects,t.projectId); const p=byId(S.products,t.productId);
   return [c?.short||c?.name, pr?.name||p?.name].filter(Boolean).join(' / ');
 }
+function depTags(t){const ob=openBlockers(t);const ub=dependentsOf(t).filter(d=>d.status!=='done');
+  return (ob.length?`<span class="tag blk">Blocked by: ${esc(ob[0].title)}${ob.length>1?` +${ob.length-1}`:''}</span>`:'')+(ub.length?`<span class="tag unb">Unblocks: ${esc(ub[0].title)}${ub.length>1?` +${ub.length-1}`:''}</span>`:'')}
+function toastAction(msg,label,fn){const el=document.createElement('div');el.className='toast';el.innerHTML=`<span>${esc(msg)}</span><button class="toastbtn">${esc(label)}</button>`;el.querySelector('button').onclick=()=>{el.remove();fn()};document.body.appendChild(el);setTimeout(()=>el.remove(),7000)}
 function toast(msg){const el=document.createElement('div');el.className='toast';el.textContent=msg;document.body.appendChild(el);setTimeout(()=>el.remove(),2400)}
 
 /* ---------- scoring ---------- */
@@ -368,17 +407,50 @@ function goalBonus(t){
   return Math.round(B*(PRIO_F[g.o.priority||2]||.65)*mult);
 }
 function krLabel(k){const u=k.unit||'';const f=n=>u==='£'?'£'+(+n).toLocaleString('en-GB'):(+n).toLocaleString('en-GB')+(u&&u!=='£'?(u==='%'?'%':' '+u):'');return `${f(k.current??0)} / ${f(k.target??0)}`}
-function priority(t){
+function basePriority(t){
   const st=settings(); const v=valueScore(t); const vw=(+st.valueWeight)/100;
   let p=(v??25)*vw + urgencyScore(t)*(1-vw);
   if(t.effort==='S') p+= +st.quickWinBonus||0;
   p+=goalBonus(t);
   return Math.max(0,Math.min(100,Math.round(p)));
 }
+/* ---------- dependencies ---------- */
+function blockerIds(t){const ids=new Set(t.dependsOn||[]); for(const x of S.tasks) if(x.blocks&&x.blocks===t.id) ids.add(x.id); if(t.id) ids.delete(t.id); return [...ids]}
+function blockersOf(t){return blockerIds(t).map(id=>byId(S.tasks,id)).filter(Boolean)}
+function openBlockers(t){return blockersOf(t).filter(x=>x.status!=='done')}
+function dependentsOf(t){if(!t.id) return []; return S.tasks.filter(x=>x.id!==t.id&&((x.dependsOn||[]).includes(t.id)||t.blocks===x.id))}
+const isBlocked=t=>openBlockers(t).length>0;
+function wouldCycle(fromId,needId){const seen=new Set(),st=[needId];while(st.length){const id=st.pop();if(id===fromId)return true;if(seen.has(id))continue;seen.add(id);const x=byId(S.tasks,id);if(x)st.push(...blockerIds(x))}return false}
+function priority(t,seen){
+  if(!(seen instanceof Set)) seen=new Set();
+  let p=basePriority(t); if(!t.id||seen.has(t.id)) return p; seen.add(t.id);
+  for(const d of dependentsOf(t)) if(d.status!=='done'&&d.status!=='someday') p=Math.max(p,priority(d,seen));
+  return p;
+}
+function unblocksGoal(t,seen){if(!(seen instanceof Set))seen=new Set();for(const d of dependentsOf(t)){if(seen.has(d.id)||d.status==='done')continue;seen.add(d.id);const g=goalOf(d);if(g&&g.o.quarter===qOf()&&!g.o.archived)return true;if(unblocksGoal(d,seen))return true}return false}
+function chainOf(t){
+  const seen=new Set([t.id]); const up=[]; let cur=t;
+  for(;;){const b=openBlockers(cur).filter(x=>!seen.has(x.id)).sort((a,c)=>basePriority(c)-basePriority(a))[0]; if(!b)break; up.unshift(b); seen.add(b.id); cur=b}
+  const down=[]; cur=t;
+  for(;;){const d=dependentsOf(cur).filter(x=>x.status!=='done'&&!seen.has(x.id)).sort((a,c)=>basePriority(c)-basePriority(a))[0]; if(!d)break; down.push(d); seen.add(d.id); cur=d}
+  const last=down.length?down[down.length-1]:t;
+  const pr=byId(S.projects,last.projectId)||byId(S.projects,t.projectId);
+  let g=goalOf(last)||goalOf(t); if(g&&(g.o.quarter!==qOf()||g.o.archived)) g=null;
+  return {up,down,project:pr,goal:g};
+}
+function chainHtml(t,opts={}){
+  const c=chainOf(t);
+  if(opts.depsOnly&&!c.up.length&&!c.down.length) return '';
+  const parts=[...c.up.map(x=>`<a data-open="${x.id}">${esc(x.title)}</a>`),`<b>${esc(t.title)}</b>`,...c.down.map(x=>`<a data-open="${x.id}">${esc(x.title)}</a>`)];
+  if(c.project) parts.push(`<span>${esc(c.project.name)}</span>`);
+  if(c.goal){parts.push(`<span class="ch-kr">${esc(c.goal.k.title)}</span>`);parts.push(`<span class="ch-obj">${esc(c.goal.o.title)}</span>`)}
+  if(parts.length<2) return '';
+  return `<div class="chain">${parts.join('<span class="ch-arr">→</span>')}</div>`;
+}
 function scoreClass(p){return p>=65?'hi':p>=40?'mid':''}
 const isOpen = t => t.status!=='done';
 const isActionable = t => t.status==='next'||t.status==='inbox'||!t.status;
-function ranked(){ return S.tasks.filter(t=>isActionable(t)).map(t=>({t,p:priority(t)})).sort((a,b)=>b.p-a.p||((a.t.due||'9')<(b.t.due||'9')?-1:1)); }
+function ranked(){ return S.tasks.filter(t=>isActionable(t)&&!isBlocked(t)).map(t=>({t,p:priority(t)})).sort((a,b)=>b.p-a.p||((a.t.due||'9')<(b.t.due||'9')?-1:1)); }
 function whyTags(t){
   const out=[]; const v=valueScore(t); const st=settings();
   if(v==null) out.push('<span class="tag">Not scored yet</span>');
@@ -389,6 +461,7 @@ function whyTags(t){
   const g=goalOf(t); if(g&&g.o.quarter===qOf()&&!g.o.archived) out.push(`<span class="tag goaltag">→ ${esc(g.k.title)}</span>`);
   const dl=dueLabel(t); if(dl) out.push(dl);
   if(t.effort==='S') out.push('<span class="tag">Quick win</span>');
+  const ub=dependentsOf(t).filter(d=>d.status!=='done'); if(ub.length) out.push(`<span class="tag unb">Unblocks: ${esc(ub[0].title)}${ub.length>1?` +${ub.length-1}`:''}</span>`);
   return out.join('');
 }
 
@@ -517,12 +590,12 @@ function doRender(){
 
 function taskRow(t,opts={}){
   const p=priority(t); const done=t.status==='done';
-  return `<div class="trow ${done?'done':''}" data-open="${t.id}">
+  return `<div class="trow ${done?'done':''} ${!done&&isBlocked(t)?'blocked':''}" data-open="${t.id}">
     ${opts.rank!=null?`<span class="rank">${opts.rank}</span>`:''}
     <button class="check ${done?'on':''}" data-done="${t.id}" aria-label="Mark done">${done?I.check:''}</button>
     <div class="grow"><div class="t">${esc(t.title)}</div>
       <div class="meta">${opts.noCtx?'':`<span class="dot" style="background:${companyColor(t.companyId)}"></span><span class="tiny muted">${esc(shortCtx(t)||'Unsorted')}</span>`}
-      ${dueLabel(t)}${t.status==='waiting'?'<span class="tag">Waiting</span>':''}${t.status==='inbox'||!t.status?'<span class="tag">Inbox</span>':''}${t.status==='someday'?'<span class="tag">Someday</span>':''}</div></div>
+      ${dueLabel(t)}${t.status==='waiting'?'<span class="tag">Waiting</span>':''}${t.status==='inbox'||!t.status?'<span class="tag">Inbox</span>':''}${t.status==='someday'?'<span class="tag">Someday</span>':''}${done?'':depTags(t)}</div></div>
     ${opts.add?`<button class="btn sm" data-addtoday="${t.id}">+ Today</button>`:''}
     <span class="score ${scoreClass(p)}" title="Priority score">${p}</span>
   </div>`;
@@ -559,6 +632,7 @@ function focusView(){
       <div class="label">${act?`Doing now · ${fmtMins(minsSince(S.focus.startedAt))}`:'Do this next'}</div>
       <div class="title" style="padding-right:64px">${esc(t.title)}</div>
       <div class="ctx row"><span class="dot" style="background:${companyColor(t.companyId)}"></span>${esc(ctx(t)||'Unsorted — in your Inbox')}</div>
+      ${chainHtml(t,{depsOnly:true})}
       <div class="why">${whyTags(t)}</div>
       ${t.notes?`<p class="small muted" style="margin:12px 0 0;white-space:pre-wrap">${esc(t.notes)}</p>`:''}
       <div class="actions">
@@ -640,7 +714,56 @@ function journalText(items){
 }
 
 /* ----- Tasks ----- */
+function tmodeSeg(){return `<div class="seg" style="max-width:240px;margin:4px 0 18px">${[['list','List'],['map','Map']].map(([k,l])=>`<button class="${S.tmode===k?'on':''}" data-tmode="${k}">${l}</button>`).join('')}</div>`}
+function mapView(){
+  const live=t=>t.status!=='done'&&t.status!=='someday';
+  const all=S.tasks.filter(live); const placed=new Set();
+  const row=(t,depth,parent)=>{
+    if(placed.has(t.id)) return ''; placed.add(t.id);
+    const also=dependentsOf(t).filter(d=>live(d)&&(!parent||d.id!==parent.id));
+    const goalish=depth===0&&!goalOf(t)&&unblocksGoal(t);
+    const ready=!isBlocked(t);
+    let h=`<div class="mrow ${ready?'':'blocked'}" data-open="${t.id}" style="padding-left:${14+depth*22}px">${depth?'<span class="arrow">↳</span>':''}
+      <div class="grow"><div class="t">${esc(t.title)}</div><div class="meta">${depth&&ready?'<span class="tag ok">Ready</span>':''}${also.length?`<span class="tag">Also needed for: ${esc(also[0].title)}</span>`:''}${goalish?'<span class="tag unb">Blocks goal work</span>':''}${dueLabel(t)}${t.status==='waiting'?'<span class="tag">Waiting</span>':''}</div></div>
+      <span class="score ${scoreClass(priority(t))}">${priority(t)}</span></div>`;
+    for(const b of openBlockers(t).filter(live).sort((a,c)=>priority(c)-priority(a))) h+=row(b,depth+1,t);
+    return h;
+  };
+  // roots = the "end" tasks (nothing open waits on them); what they need first is nested underneath
+  const roots=list=>list.filter(live).filter(t=>!dependentsOf(t).some(live)).sort((a,b)=>priority(b)-priority(a)).map(t=>row(t,0)).join('');
+  let h=`<h1>All tasks</h1><p class="sub">From goals down to tasks. Indented tasks need doing first.</p>${tmodeSeg()}`;
+  const q=qOf();
+  for(const c of sortedCompanies()){
+    let inner='';
+    const objs=S.objectives.filter(o=>o.companyId===c.id&&o.quarter===q&&!o.archived).sort((a,b)=>(a.priority||2)-(b.priority||2)||byOrder(a,b));
+    const usedProj=new Set();
+    for(const o of objs){
+      inner+=`<div class="mobj"><small>Objective · ${(PRIO.find(p=>p[0]===(o.priority||2))||[])[1]} priority</small>${esc(o.title)}</div>`;
+      for(const k of (o.krs||[])){
+        inner+=`<div class="mkr"><span class="grow">${esc(k.title)}</span><span class="kr-num">${krLabel(k)}</span></div>`;
+        for(const pr of S.projects.filter(p=>p.krId===k.id&&!p.archived)){usedProj.add(pr.id);const r=roots(all.filter(t=>t.projectId===pr.id));inner+=`<div class="mproj">${esc(pr.name)}</div>`+(r||'<div class="mrow small muted" style="cursor:default">No open tasks</div>')}
+        const direct=roots(all.filter(t=>t.krId===k.id)); if(direct) inner+=`<div class="mproj">Linked directly</div>`+direct;
+      }
+    }
+    let other='';
+    for(const pg of [...productsOf(c.id),null]){
+      let block='';
+      for(const pr of projectsOf(c.id,pg?pg.id:null).filter(p=>!p.archived&&!usedProj.has(p.id))){const r=roots(all.filter(t=>t.projectId===pr.id)); if(r) block+=`<div class="mproj">${esc(pr.name)}</div>`+r}
+      const loose=roots(all.filter(t=>t.companyId===c.id&&!t.projectId&&(t.productId||null)===(pg?pg.id:null)));
+      if(loose) block+=`<div class="mproj">${pg?'General':'No project'}</div>`+loose;
+      if(block) other+=(pg?`<div class="msec" style="border-top-width:1px">${esc(pg.name)}</div>`:(productsOf(c.id).length?`<div class="msec" style="border-top-width:1px">No programme</div>`:''))+block;
+    }
+    if(other) inner+=`<div class="msec">${objs.length?'Not linked to a goal':'All work'}</div>`+other;
+    if(!inner) continue;
+    h+=`<details class="card mco" open><summary><span class="dot" style="background:${c.color};width:12px;height:12px"></span><span class="grow">${esc(c.name)}</span><span class="caret">${I.caret}</span></summary>${inner}</details>`;
+  }
+  const rest=all.filter(t=>!placed.has(t.id));
+  if(rest.length) h+=`<details class="card mco" open><summary><span class="dot" style="background:var(--faint)"></span><span class="grow">Unsorted</span><span class="caret">${I.caret}</span></summary>${rest.map(t=>row(t,0)).join('')}</details>`;
+  if(!all.length) h+='<div class="card empty">No open tasks.</div>';
+  return h;
+}
 function tasksView(){
+  if(S.tmode==='map') return mapView();
   const f=S.tf; const q=f.q.trim().toLowerCase();
   let ts=S.tasks.filter(t=>{
     if(f.status==='open'&&(t.status==='done'||t.status==='someday')) return false;
@@ -654,7 +777,7 @@ function tasksView(){
   const sorter={priority:(a,b)=>priority(b)-priority(a), due:(a,b)=>(a.due||'9999')<(b.due||'9999')?-1:(a.due||'9999')>(b.due||'9999')?1:priority(b)-priority(a), recent:(a,b)=>(b.createdAt||0)-(a.createdAt||0)}[f.sort];
   ts.sort(sorter);
   const statusChips=[['open','Open'],['inbox','Inbox'],['next','Next'],['waiting','Waiting'],['someday','Someday'],['overdue','Overdue'],['unscored','Unscored'],['done','Done']];
-  let h=`<h1>All tasks</h1><p class="sub">${S.tasks.filter(isOpen).length} open across ${S.companies.length} companies</p>
+  let h=`<h1>All tasks</h1><p class="sub">${S.tasks.filter(isOpen).length} open across ${S.companies.length} companies</p>${tmodeSeg()}
   <div class="toolbar"><div class="search grow" style="min-width:200px">${I.search}<input class="i" id="tq" placeholder="Search tasks" value="${esc(f.q)}"></div>
     <select class="i" id="tco"><option value="">All companies</option>${sortedCompanies().map(c=>`<option value="${c.id}" ${f.company===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="none" ${f.company==='none'?'selected':''}>No company</option></select>
     <select class="i" id="tsort">${[['priority','By priority'],['due','By due date'],['recent','Newest first']].map(([k,l])=>`<option value="${k}" ${f.sort===k?'selected':''}>${l}</option>`).join('')}</select></div>
@@ -789,23 +912,23 @@ function setupView(){
   const st=settings();
   const comps=sortedCompanies(); const R=S.reorder;
   let h=`<h1>Setup</h1><p class="sub">Your structure and how tasks get scored.</p>
-  <div class="row" style="margin:34px 0 12px"><h2 class="grow" style="margin:0">Companies, products &amp; projects</h2><button class="btn sm ${R?'ok':''}" data-reorder>${R?'Done':'Reorder'}</button></div>
+  <div class="row" style="margin:34px 0 12px"><h2 class="grow" style="margin:0">Companies, programmes &amp; projects</h2><button class="btn sm ${R?'ok':''}" data-reorder>${R?'Done':'Reorder'}</button></div>
   <div class="card ${R?'reorder-on':''}">`;
   if(!comps.length) h+='<div class="empty">No companies yet.</div>';
   for(const c of comps){
     h+=`<div class="ent lvl1">${R?mover('companies',c.id,comps):''}<button class="dot" style="background:${c.color};width:16px;height:16px" data-recolor="${c.id}" title="Change colour"></button>
       <button class="entname" data-renameent="companies:${c.id}" aria-label="Rename ${esc(c.name)}"><span>${esc(c.name)}</span>${I.pen}</button>
-      <span class="addbtns row" style="gap:0"><button class="btn sm ghost" data-newprod="${c.id}">+ Product</button><button class="btn sm ghost" data-newproj="${c.id}">+ Project</button></span>
+      <span class="addbtns row" style="gap:0"><button class="btn sm ghost" data-newprod="${c.id}">+ Programme</button><button class="btn sm ghost" data-newproj="${c.id}">+ Project</button></span>
       <button class="iconbtn" data-del="companies:${c.id}">${I.trash}</button></div>`;
     const prods=productsOf(c.id);
     for(const p of prods){
-      h+=`<div class="ent l2">${R?mover('products',p.id,prods):''}<span class="kind">Product</span><button class="entname" data-renameent="products:${p.id}" aria-label="Rename ${esc(p.name)}"><span>${esc(p.name)}</span>${I.pen}</button><span class="addbtns"><button class="btn sm ghost" data-newproj="${c.id}:${p.id}">+ Project</button></span><button class="iconbtn" data-del="products:${p.id}">${I.trash}</button></div>`;
+      h+=`<div class="ent l2">${R?mover('products',p.id,prods):''}<span class="kind">Programme</span><button class="entname" data-renameent="products:${p.id}" aria-label="Rename ${esc(p.name)}"><span>${esc(p.name)}</span>${I.pen}</button><span class="addbtns"><button class="btn sm ghost" data-newproj="${c.id}:${p.id}">+ Project</button></span><button class="iconbtn" data-del="products:${p.id}">${I.trash}</button></div>`;
       const pj=projectsOf(c.id,p.id); for(const pr of pj) h+=projEnt(pr,'l3',pj);
     }
     const pj0=projectsOf(c.id,null); for(const pr of pj0) h+=projEnt(pr,'l2',pj0);
   }
   h+=`<div class="ent"><button class="btn sm" data-newco>${I.plus.replace('<svg','<svg width="16" height="16"')} Add company</button></div></div>
-  <p class="tiny muted">Tap a name to rename it (companies also have a short label for task cards). Tap Reorder to move companies, products and projects up or down — the order carries through to every list and menu. Products are optional — use them where a company has distinct lines (e.g. Redfront: Consultancy, Training).</p>
+  <p class="tiny muted">Tap a name to rename it (companies also have a short label for task cards). Tap Reorder to move companies, programmes and projects up or down — the order carries through to every list and menu. Programmes are optional — use them for a strand of work inside a company (e.g. Redfront: Consultancy, Training, Media).</p>
 
   <h2>What makes a task valuable</h2>
   <div class="card pad"><p class="small muted" style="margin-top:0">Each task gets rated None / Low / Med / High against these. The weight says how much each one counts.</p>
@@ -856,7 +979,7 @@ function bindCommon(){
   m.querySelectorAll('[data-setting]').forEach(inp=>inp.onchange=()=>saveSettings({[inp.dataset.setting]:+inp.value}));
 }
 document.addEventListener('click',async e=>{
-  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download],[data-q],[data-newobj],[data-editobj],[data-checkin],[data-linkkr],[data-dropstrat],[data-start],[data-park],[data-fdone],[data-fstop],[data-renameent]');
+  const el=e.target.closest('[data-done],[data-open],[data-skip],[data-unskip],[data-addtoday],[data-goto],[data-capture],[data-suggest],[data-pick],[data-clearday],[data-move],[data-unday],[data-migrate],[data-freshday],[data-copy],[data-togglectx],[data-tstatus],[data-collapse],[data-newco],[data-newprod],[data-newproj],[data-del],[data-recolor],[data-archive],[data-critw],[data-critdel],[data-critadd],[data-setnum],[data-backup],[data-reorder],[data-moveent],[data-signin],[data-signout],[data-download],[data-q],[data-newobj],[data-editobj],[data-checkin],[data-linkkr],[data-dropstrat],[data-start],[data-park],[data-fdone],[data-fstop],[data-renameent],[data-tmode]');
   if(!el||el.closest('#layer')) return;
   const d=el.dataset;
   if(d.done){e.stopPropagation(); return toggleDone(d.done);}
@@ -875,13 +998,14 @@ document.addEventListener('click',async e=>{
   if(d.copy!==undefined){const txt=$('#journal').textContent;try{await navigator.clipboard.writeText(txt);toast('Copied — ready to paste')}catch{selectText($('#journal'));toast('Selected — copy it from the menu')}return}
   if(d.togglectx!==undefined) return saveSettings({showContext:!settings().showContext});
   if(d.tstatus){S.tf.status=d.tstatus;return render();}
+  if(d.tmode){S.tmode=d.tmode;return render();}
   if(d.collapse){S.collapsed.has(d.collapse)?S.collapsed.delete(d.collapse):S.collapsed.add(d.collapse);return render();}
   if(d.newco!==undefined) return promptName('New company','e.g. Clockwork Hive',name=>{const id=newId('companies');saveDoc('companies',id,{name,short:'',color:PALETTE[S.companies.length%PALETTE.length],order:S.companies.reduce((m,c)=>Math.max(m,(c.order??0)+1),0)})});
-  if(d.newprod) return promptName('New product','e.g. Training',name=>{const id=newId('products');saveDoc('products',id,{name,companyId:d.newprod,order:productsOf(d.newprod).length})});
+  if(d.newprod) return promptName('New programme','e.g. Training',name=>{const id=newId('products');saveDoc('products',id,{name,companyId:d.newprod,order:productsOf(d.newprod).length})});
   if(d.newproj){const [cid,pid]=d.newproj.split(':');return promptName('New project','e.g. Q1 course launch',name=>{const id=newId('projects');saveDoc('projects',id,{name,companyId:cid,productId:pid||null,archived:false,order:projectsOf(cid,pid).length})});}
   if(d.archive){const pr=byId(S.projects,d.archive);return saveDoc('projects',pr.id,{...pr,archived:!pr.archived});}
   if(d.recolor){const c=byId(S.companies,d.recolor);const i=(PALETTE.indexOf(c.color)+1)%PALETTE.length;return saveDoc('companies',c.id,{...c,color:PALETTE[i]});}
-  if(d.del){const [coll,id]=d.del.split(':');return confirmBox(`Delete this ${coll.slice(0,-1).replace('companie','company')}?`,'Tasks linked to it stay, but lose the link.',()=>delDoc(coll,id));}
+  if(d.del){const [coll,id]=d.del.split(':');return confirmBox(`Delete this ${({companies:'company',products:'programme',projects:'project'}[coll]||coll.slice(0,-1))}?`,'Tasks linked to it stay, but lose the link.',()=>delDoc(coll,id));}
   if(d.critw){const [i,w]=d.critw.split(':').map(Number);const cs=settings().criteria.map(c=>({...c}));cs[i].weight=w;return saveSettings({criteria:cs});}
   if(d.critdel){const i=+d.critdel;return confirmBox('Remove this criterion?','Scores already given against it are ignored.',()=>{const cs=settings().criteria.filter((_,k)=>k!==i);saveSettings({criteria:cs})});}
   if(d.critadd!==undefined) return promptName('New criterion','e.g. Builds my reputation',name=>{const cs=[...settings().criteria,{id:'c'+Date.now().toString(36),name,weight:3}];saveSettings({criteria:cs})});
@@ -939,7 +1063,7 @@ function renderStrip(){
     <span class="fs-lab">Doing now</span>
     <div class="fs-title">${esc(t.title)}</div>
     ${c?`<div class="fs-ctx"><span class="dot" style="background:${companyColor(t.companyId)}"></span>${esc(c)}</div>`:''}
-    ${g&&g.o.quarter===qOf()?`<div class="fs-ctx">→ ${esc(g.k.title)}</div>`:''}
+    ${chainHtml(t)||(g&&g.o.quarter===qOf()?`<div class="fs-ctx">→ ${esc(g.k.title)}</div>`:'')}
     ${t.notes?`<div class="fs-notes">${esc(t.notes)}</div>`:''}
     <div class="fs-time">${fmtMins(minsSince(S.focus.startedAt))}</div>
     <div class="fs-acts"><button class="btn ok" data-fdone>${I.check.replace('<svg','<svg width="16" height="16"')} Done</button>
@@ -986,6 +1110,7 @@ function openPark(){
     inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();park()}};
     sh.querySelector('[data-c=park]').onclick=park;
     sh.querySelector('[data-c=block]').onclick=()=>{const id=make('next'); if(!id) return; closeSheet();
+      saveDoc('tasks',cur.id,{...cur,dependsOn:[...new Set([...(cur.dependsOn||[]),id])]});
       saveFocus({taskId:id,startedAt:Date.now(),stack:[cur.id,...((S.focus&&S.focus.stack)||[]).filter(x=>x!==cur.id)]});
       toast('Doing the blocker first — '+cur.title+' is saved for after')};
   });
@@ -995,7 +1120,11 @@ function toggleDone(id){
   const done=t.status==='done';
   const nt=done?{...t,status:t.prevStatus||'next',doneAt:null}:{...t,prevStatus:t.status,status:'done',doneAt:Date.now()};
   if(!done){toast('Done ✓  Nice one.');S.skipped.delete(id)}
-  return saveDoc('tasks',id,nt);
+  const freed=done?[]:dependentsOf(t).filter(d=>d.status!=='done'&&openBlockers(d).every(b=>b.id===id));
+  const back=(S.focus&&S.focus.stack||[])[0];
+  const r=saveDoc('tasks',id,nt);
+  freed.filter(d=>d.id!==back).slice(0,1).forEach(d=>setTimeout(()=>toastAction('Unblocked: '+d.title,'Start',()=>startTask(d.id)),900));
+  return r;
 }
 function addToday(ids){
   const td=ymd(); const cur=(S.today&&S.today.date===td)?S.today.ids:[];
@@ -1027,7 +1156,7 @@ function confirmBox(title,body,yes){
 }
 function openRename(coll,id){
   const o=byId(S[coll],id); if(!o) return;
-  const kind={companies:'company',products:'product',projects:'project'}[coll];
+  const kind={companies:'company',products:'programme',projects:'project'}[coll];
   openSheet(`<h3>Rename ${kind}</h3>
     <label class="f">Name</label><input class="i big" id="rn" value="${esc(o.name)}" autocomplete="off">
     ${coll==='companies'?`<label class="f">Short label <span class="muted" style="text-transform:none;font-weight:400">(used on task cards, e.g. RF)</span></label><input class="i" id="rs" value="${esc(o.short||'')}" maxlength="8" autocomplete="off">`:''}
@@ -1087,11 +1216,15 @@ function openEditor(task,preset={}){
   if(isNew&&preset.title===undefined) t.title='';
   const st=settings();
   const segHtml=(name,opts,val)=>`<div class="seg" data-seg="${name}">${opts.map(([k,l])=>`<button type="button" class="${val===k?'on':''}" data-v="${k}">${l}</button>`).join('')}</div>`;
-  openSheet(`<h3>${isNew?'New task':'Edit task'}</h3>
+  t.dependsOn=task?blockerIds(task):[...(t.dependsOn||[])];
+  const pend=[], unbAdd=new Set(), unbRem=new Set();
+  openSheet(`<h3>${isNew?'New task':'Edit task'}</h3>${task?chainHtml(task):''}
     <input class="i big" id="et" placeholder="What needs doing?" value="${esc(t.title)}">
-    <div class="two-col"><div><label class="f">Company</label><select class="i" id="ec"></select></div><div><label class="f">Product</label><select class="i" id="ep"></select></div></div>
+    <div class="two-col"><div><label class="f">Company</label><select class="i" id="ec"></select></div><div><label class="f">Programme</label><select class="i" id="ep"></select></div></div>
     <label class="f">Project</label><div class="row"><select class="i" id="epr"></select><button class="btn sm" id="newpr" type="button">New</button></div>
     <label class="f">Goal</label><select class="i" id="eg"></select>
+    <label class="f">Needs first</label><div id="dneed"></div><div class="deppick" id="pneed"></div>
+    <div id="unbwrap"><label class="f">Unblocks</label><div id="dunb"></div></div><div><button type="button" class="addlink" id="addunb">+ This unblocks…</button></div><div class="deppick hidden" id="punb"></div>
     <label class="f">Status</label>${segHtml('status',STATUSES,t.status||'inbox')}
     <div class="two-col"><div><label class="f">Due date</label><input type="date" class="i" id="ed" value="${esc(t.due||'')}"></div>
       <div><label class="f">Deadline type</label>${segHtml('deadline',[['hard','Hard'],['soft','Soft']],t.deadline||'hard')}</div></div>
@@ -1144,10 +1277,46 @@ function openEditor(task,preset={}){
       upd();
     });
     const ed=sh.querySelector('#ed'); ed.onchange=()=>{t.due=ed.value;upd()};
-    const upd=()=>{const p=priority(t),v=valueScore(t),u=urgencyScore(t);
-      sh.querySelector('#prev').innerHTML=`<span class="score ${scoreClass(p)}">${p}</span><div class="small"><b>Priority</b><div class="muted">Value ${v??'—'} · Urgency ${u}${t.effort==='S'&&st.quickWinBonus?` · +${st.quickWinBonus} quick win`:''}${goalBonus(t)?` · +${goalBonus(t)} goal`:''}</div></div>`};
+    const upd=()=>{const p=task?Math.max(basePriority(t),priority(task)):basePriority(t),v=valueScore(t),u=urgencyScore(t);
+      sh.querySelector('#prev').innerHTML=`<span class="score ${scoreClass(p)}">${p}</span><div class="small"><b>Priority</b><div class="muted">Value ${v??'—'} · Urgency ${u}${t.effort==='S'&&st.quickWinBonus?` · +${st.quickWinBonus} quick win`:''}${goalBonus(t)?` · +${goalBonus(t)} goal`:''}${task&&priority(task)>basePriority(t)?` · raised to ${priority(task)} by what it unblocks`:''}</div></div>`};
     upd();
     const et=sh.querySelector('#et'); if(isNew) setTimeout(()=>et.focus(),60);
+    // ---- dependencies ----
+    const unbList=()=>{const base=task?dependentsOf(task).map(x=>x.id):[];return [...new Set([...base,...unbAdd])].filter(i=>!unbRem.has(i)).map(i=>byId(S.tasks,i)).filter(Boolean)};
+    const depRow=(x,kind)=>`<div class="deprow"><span class="check ${x.status==='done'?'on':''}">${x.status==='done'?I.check:''}</span><span class="grow">${esc(x.title)}${x._new?' <span class="tag">new</span>':''}</span><button type="button" class="iconbtn" data-rmdep="${kind}:${x.id}" aria-label="Remove">${I.x}</button></div>`;
+    const drawDeps=()=>{
+      const needs=t.dependsOn.map(i=>byId(S.tasks,i)||pend.find(p=>p.id===i)).filter(Boolean);
+      sh.querySelector('#dneed').innerHTML=needs.length?`<div class="card" style="padding:0 12px">${needs.map(x=>depRow(x,'need')).join('')}</div>`:'';
+      const ub=unbList(); sh.querySelector('#unbwrap').classList.toggle('hidden',!ub.length);
+      sh.querySelector('#dunb').innerHTML=ub.length?`<div class="card" style="padding:0 12px">${ub.map(x=>depRow(x,'unb')).join('')}</div>`:'';
+    };
+    sh.addEventListener('click',e=>{const b=e.target.closest('[data-rmdep]'); if(!b) return; const [kind,i]=b.dataset.rmdep.split(':');
+      if(kind==='need'){t.dependsOn=t.dependsOn.filter(x=>x!==i);const pi=pend.findIndex(p=>p.id===i);if(pi>-1)pend.splice(pi,1)} else {unbAdd.delete(i);unbRem.add(i)} drawDeps(); upd();});
+    const picker=(el,mode)=>{
+      el.innerHTML=`<input class="i" placeholder="${mode==='need'?'Search tasks, or type a new one…':'Search for the task this unblocks…'}" autocomplete="off"><div class="depres card list hidden"></div>`;
+      const inp=el.querySelector('input'),res=el.querySelector('.depres');
+      const matches=()=>{const q=inp.value.trim().toLowerCase(); if(!q) return [];
+        const ex=new Set([task?.id,...t.dependsOn,...unbList().map(x=>x.id)]);
+        return S.tasks.filter(x=>x.status!=='done'&&!ex.has(x.id)&&x.title.toLowerCase().includes(q)&&(!task||(mode==='need'?!wouldCycle(task.id,x.id):!wouldCycle(x.id,task.id))))
+          .sort((a,b)=>((b.companyId===t.companyId)-(a.companyId===t.companyId))||basePriority(b)-basePriority(a)).slice(0,6)};
+      const draw=()=>{const v=inp.value.trim(); if(!v){res.classList.add('hidden');return}
+        const l=matches();
+        res.innerHTML=l.map(x=>`<div class="trow" data-pickdep="${x.id}"><div class="grow"><div class="t">${esc(x.title)}</div><div class="meta"><span class="dot" style="background:${companyColor(x.companyId)}"></span><span class="tiny muted">${esc(shortCtx(x)||'Unsorted')}</span></div></div></div>`).join('')
+          +(mode==='need'?`<div class="trow" data-newdep><div class="grow"><b>+ Create “${esc(v)}”</b> <span class="tiny muted">as a new task</span></div></div>`:'')
+          ||'<div class="empty small" style="padding:12px">No matching open tasks.</div>';
+        res.classList.remove('hidden')};
+      const addNew=()=>{const v=inp.value.trim(); if(!v) return; const id=newId('tasks'); pend.push({id,title:v,_new:true,status:'next'}); t.dependsOn.push(id); inp.value=''; draw(); drawDeps(); upd()};
+      inp.oninput=draw;
+      inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault(); const l=matches(); if(l.length===1&&l[0].title.toLowerCase()===inp.value.trim().toLowerCase()) res.querySelector('[data-pickdep]').click(); else if(mode==='need') addNew();}};
+      res.onclick=e=>{const r=e.target.closest('[data-pickdep],[data-newdep]'); if(!r) return;
+        if(r.hasAttribute('data-newdep')) return addNew();
+        const i=r.dataset.pickdep; if(mode==='need') t.dependsOn.push(i); else {unbRem.delete(i);unbAdd.add(i)}
+        inp.value=''; draw(); drawDeps(); upd()};
+    };
+    picker(sh.querySelector('#pneed'),'need'); picker(sh.querySelector('#punb'),'unb');
+    sh.querySelector('#addunb').onclick=e=>{const pu=sh.querySelector('#punb');pu.classList.toggle('hidden');if(!pu.classList.contains('hidden'))pu.querySelector('input').focus()};
+    drawDeps();
+    const ch=sh.querySelector('h3 + .chain'); if(ch) ch.addEventListener('click',e=>{const a=e.target.closest('[data-open]'); if(a){closeSheet(); openEditor(byId(S.tasks,a.dataset.open))}});
     sh.querySelector('[data-c=no]').onclick=closeSheet;
     const del=sh.querySelector('[data-c=del]'); if(del) del.onclick=()=>{closeSheet();confirmBox('Delete this task?','This can’t be undone.',()=>{delDoc('tasks',task.id);if(S.today?.ids?.includes(task.id))saveToday({...S.today,ids:S.today.ids.filter(x=>x!==task.id)})})};
     sh.querySelector('[data-c=save]').onclick=()=>{
@@ -1157,6 +1326,12 @@ function openEditor(task,preset={}){
       if(t.status==='done'&&!t.doneAt) t.doneAt=Date.now();
       if(t.status!=='done') t.doneAt=null;
       const id=task?task.id:newId('tasks'); if(!task) t.createdAt=Date.now();
+      t.dependsOn=t.dependsOn.filter((x,i,a)=>a.indexOf(x)===i);
+      for(const pnd of pend) if(t.dependsOn.includes(pnd.id)) saveDoc('tasks',pnd.id,{title:pnd.title,status:'next',companyId:t.companyId||null,productId:t.productId||null,projectId:t.projectId||null,scores:{},createdAt:Date.now(),notes:`Needed before: ${t.title}`});
+      for(const x of S.tasks) if(x.blocks===id&&!t.dependsOn.includes(x.id)) saveDoc('tasks',x.id,{...x,blocks:null});
+      if(t.blocks&&unbRem.has(t.blocks)) t.blocks=null;
+      for(const i of unbAdd){const x=byId(S.tasks,i); if(x) saveDoc('tasks',i,{...x,dependsOn:[...new Set([...(x.dependsOn||[]),id])]})}
+      for(const i of unbRem){const x=byId(S.tasks,i); if(x&&(x.dependsOn||[]).includes(id)) saveDoc('tasks',i,{...x,dependsOn:x.dependsOn.filter(z=>z!==id)})}
       saveDoc('tasks',id,t); closeSheet(); toast(isNew?'Task added':'Saved');
       if(sh._start) setTimeout(()=>startTask(id),50);
     };
